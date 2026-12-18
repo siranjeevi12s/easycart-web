@@ -9,12 +9,28 @@ import restaurantRoutes from './routes/restaurants';
 import menuRoutes from './routes/menu';
 import orderRoutes from './routes/orders';
 import paymentRoutes from './routes/payments';
+import promoRoutes from './routes/promos';
 import adminRoutes from './routes/admin';
 import { notFound, errorHandler } from './middleware/error';
 
 const app = express();
 
-app.use(helmet({ crossOriginResourcePolicy: false }));
+app.use(helmet({
+  crossOriginResourcePolicy: false,
+  // Our hosted checkout pages run inline scripts + load the Razorpay SDK
+  // and bank/3DS frames. Helmet's default script-src 'self' would
+  // silently kill them (dead Pay button, no error on screen).
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'script-src': ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+      'connect-src': ["'self'", 'https://checkout.razorpay.com', 'https://api.razorpay.com'],
+      'frame-src': ["'self'", 'https://checkout.razorpay.com', 'https://api.razorpay.com'],
+      'form-action': ["'self'", 'https://checkout.razorpay.com'],
+      'img-src': ["'self'", 'data:', 'https:'],
+    },
+  },
+}));
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin) return cb(null, true);
@@ -23,7 +39,7 @@ app.use(cors({
   },
   credentials: true
 }));
-// Razorpay signs the RAW webhook bytes — capture them before express.json().
+// Webhook HMACs are computed over RAW bytes — capture before express.json().
 // body-parser skips already-parsed requests, so later express.json() is unaffected.
 app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: '10mb' }));
@@ -38,6 +54,20 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+// Credential endpoints get their own tight bucket. Only FAILURES count —
+// legitimate users log in once and never trip it; password spraying (all 401/400)
+// burns through 30 attempts per 15min per IP and gets cut off.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { message: 'Too many auth attempts, please try again in 15 minutes' },
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+
 app.get('/health', (_req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 
 app.use('/api/auth', authRoutes);
@@ -45,6 +75,7 @@ app.use('/api/restaurants', restaurantRoutes);
 app.use('/api', menuRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/promos', promoRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use(notFound);

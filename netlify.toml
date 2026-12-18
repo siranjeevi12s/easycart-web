@@ -1,25 +1,27 @@
-# Netlify deploy config for the EasyCart restaurant web app.
-# Site URL: https://easycart-demo-dev.netlify.app
-# In Netlify: Add new site -> Import from GitHub -> easycart-web.
-# Build settings are read from here automatically; only add the ENV VARS below
-# in Site settings -> Environment variables, then Trigger deploy.
+# Shared by both Netlify sites (restaurant portal + admin console).
+# Each site sets its own Base directory / Build command / Publish directory
+# in the dashboard; this file supplies routing that code cannot express.
 #
-# Required env vars (Site settings -> Environment variables):
-#   VITE_API_URL    = https://<your-render-service>.onrender.com   (no trailing slash, no /api)
-#   VITE_SOCKET_URL = https://<your-render-service>.onrender.com   (same as above)
-[build]
-  base = "apps/restaurant"
-  publish = "dist"
-  command = "npm install && npm run build"
+#   Restaurant site:  base=(root)  build=npm run build --workspace=@easycart/restaurant  publish=apps/restaurant/dist
+#   Admin site:       base=(root)  build=npm run build --workspace=@easycart/admin       publish=apps/admin/dist
 
-# SPA fallback — React Router handles /orders, /payments, /profile, ...
+# Both portals call a RELATIVE /api baseURL, so all API traffic proxies to the
+# Azure backend. Without this every data call 404s on Netlify.
+[[redirects]]
+  from = "/api/*"
+  to = "xxxxxxxxxxxx"
+  status = 200
+  force = true
+
+# React Router deep links (e.g. /orders on refresh) must serve index.html.
+# MUST stay after the /api rule so API calls are never swallowed by the SPA.
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
 
-# Don’t cache the entry HTML (so new deploys go live immediately); hash-named assets cache long
+# Hashed Vite bundles are immutable — cache them hard at the edge.
 [[headers]]
-  for = "/index.html"
+  for = "/assets/*"
   [headers.values]
-    Cache-Control = "no-cache"
+    Cache-Control = "public, max-age=31536000, immutable"

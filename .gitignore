@@ -6,6 +6,12 @@ build
 .env
 .env.local
 *.log
+*.jks
+*.keystore
+*.apk
+*.zip
+*-deploy.zip
+debugOptimized/
 .DS_Store
 coverage
 .parcel-cache

@@ -12,26 +12,63 @@ const isValidId = (id: string) => mongoose.isValidObjectId(id);
 
 export const createOrder = async (req: AuthRequest, res: Response) => {
   const { restaurantId, items, paymentMethod } = req.body;
-  if (!restaurantId || !Array.isArray(items) || items.length === 0)
+  if (!Array.isArray(items) || items.length === 0)
     return res.status(400).json({ message: 'restaurantId and items required' });
-  if (!isValidId(restaurantId)) return res.status(400).json({ message: 'Invalid restaurantId' });
-  for (const it of items) if (!isValidId(it.menuItemId)) return res.status(400).json({ message: 'Invalid menuItemId' });
-  const order = await orderService.createOrder(req.user!.id, restaurantId, items, paymentMethod);
-  res.status(201).json(order);
+  // Legacy single-restaurant shape: { restaurantId, items: [{ menuItemId, quantity }] }
+  // Multi-seller shape: { items: [{ restaurantId, menuItemId, quantity }] }
+  const normalized = items.map((it: any) => ({
+    restaurantId: it.restaurantId || restaurantId,
+    menuItemId: it.menuItemId,
+    quantity: it.quantity,
+  }));
+  if (!restaurantId && normalized.some((i: any) => !i.restaurantId))
+    return res.status(400).json({ message: 'restaurantId and items required' });
+  if (normalized.some((i: any) => !isValidId(i.restaurantId)))
+    return res.status(400).json({ message: 'Invalid restaurantId' });
+  for (const it of normalized) if (!isValidId(it.menuItemId)) return res.status(400).json({ message: 'Invalid menuItemId' });
+  const { batchId, orders } = await orderService.createBatch(req.user!.id, normalized, paymentMethod);
+  res.status(201).json({ batchId, orders });
 };
 
 export const listOrders = async (req: AuthRequest, res: Response) => {
   const userId = req.user!.id;
   const role = req.user!.role;
-  let filter: any = { isDeleted: false };
+  let filter: any = { isDeleted: { $ne: true } };
+  // Ids of restaurants this caller owns — a ?restaurantId= query may only
+  // NARROW this set, never replace it (replacing leaks any restaurant's
+  // orders, populated with customer PII).
+  let ownedRestaurantIds: string[] = [];
   if (role === 'customer') filter.customerId = userId;
   else if (role === 'restaurant') {
-    const myRestaurants = await Restaurant.find({ ownerId: userId, isDeleted: false }).select('_id');
+    const myRestaurants = await Restaurant.find({ ownerId: userId, isDeleted: { $ne: true } }).select('_id');
     const ids = myRestaurants.map((r) => r._id);
+    ownedRestaurantIds = ids.map((id: any) => id.toString());
     filter.restaurantId = { $in: ids };
   }
   if (req.query.status) filter.orderStatus = req.query.status;
-  const orders = await Order.find(filter).sort({ createdAt: -1 }).populate('restaurantId customerId');
+  if (req.query.payment) filter.paymentStatus = req.query.payment;
+  if (req.query.restaurantId) {
+    const q = String(req.query.restaurantId);
+    if (!isValidId(q)) return res.status(400).json({ message: 'Invalid restaurantId' });
+    if (role === 'restaurant' && !ownedRestaurantIds.includes(q)) {
+      return res.status(403).json({ message: 'Forbidden: not your restaurant' });
+    }
+    // Customer scope (customerId) still applies on top, so customers can only
+    // ever see their own orders; admins are unrestricted by design.
+    filter.restaurantId = q;
+  }
+  if (req.query.search) {
+    const rx = new RegExp(String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.orderNumber = rx;
+  }
+  if (req.query.from || req.query.to) {
+    filter.createdAt = {};
+    if (req.query.from) filter.createdAt.$gte = new Date(req.query.from as string);
+    if (req.query.to) filter.createdAt.$lte = new Date(req.query.to as string);
+  }
+  const sortDir = req.query.sort === 'oldest' ? 1 : -1;
+  const sort: any = req.query.sort === 'amount' ? { totalAmount: -1 } : { createdAt: sortDir };
+  const orders = await Order.find(filter).sort(sort).populate('restaurantId customerId');
   res.json(orders);
 };
 
