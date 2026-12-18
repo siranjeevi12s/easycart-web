@@ -13,8 +13,15 @@
   status = 200
   force = true
 
+# Public privacy policy page (served directly, before SPA catch-all).
+[[redirects]]
+  from = "/privacy-policy"
+  to = "/privacy-policy.html"
+  status = 200
+  force = true
+
 # React Router deep links (e.g. /orders on refresh) must serve index.html.
-# MUST stay after the /api rule so API calls are never swallowed by the SPA.
+# MUST stay after the /api and /privacy-policy rules.
 [[redirects]]
   from = "/*"
   to = "/index.html"

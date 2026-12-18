@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, TextField, Typography, Link } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { api, getApiErrorMessage, saveSession } from '../services/api';
 import { brand } from '../theme';
+
+const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
@@ -95,6 +97,14 @@ export default function Login() {
             </Button>
           </Box>
         </CardContent>
+        <Box sx={{ px: 4, py: 2, display: 'flex', justifyContent: 'center', gap: 2 }}>
+          <Link component="a" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" sx={{ color: 'text.secondary', fontSize: '0.75rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+            Privacy Policy
+          </Link>
+          <Link component="a" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" sx={{ color: 'text.secondary', fontSize: '0.75rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+            Terms &amp; Conditions
+          </Link>
+        </Box>
       </Card>
     </Box>
   );

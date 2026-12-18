@@ -21,6 +21,16 @@ export const env = {
   RATE_LIMIT_MAX: parseInt(process.env.RATE_LIMIT_MAX || '300', 10),
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   CORS_ORIGIN: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(','),
+  // ---- SMTP (Zoho-ready) + OTP ----
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+  SMTP_SECURE: (process.env.SMTP_SECURE || 'false') === 'true',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  SMTP_FROM: process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@easycart.local',
+  OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '10', 10),
+  OTP_MAX_ATTEMPTS: parseInt(process.env.OTP_MAX_ATTEMPTS || '5', 10),
+  OTP_RESEND_COOLDOWN_SEC: parseInt(process.env.OTP_RESEND_COOLDOWN_SEC || '60', 10),
 };
 
 // Production fail-fast: booting with dev-default secrets means anyone holding

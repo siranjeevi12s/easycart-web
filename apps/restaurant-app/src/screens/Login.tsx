@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, View, Pressable, Linking } from 'react-native';
 import { useTheme } from 'react-native-paper';
 import { api, saveSession, BASE_URL } from '../services/api';
 import { AuthContext } from '../context/AppContext';
@@ -8,6 +8,9 @@ import { AppText } from '../components/AppText';
 import { AppButton } from '../components/AppButton';
 import { AppTextField } from '../components/AppTextField';
 import { AppCard } from '../components/AppCard';
+
+const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const TERMS_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
 
 export default function Login({ navigation }: any) {
   const theme = useTheme();
@@ -46,6 +49,14 @@ export default function Login({ navigation }: any) {
           <AppTextField label="Password" value={password} onChangeText={setPassword} secure secureToggle />
           <AppButton title="Login" onPress={submit} loading={busy} style={{ marginTop: 4 }} />
           <AppButton title="No account? Register" variant="text" onPress={() => navigation.navigate('Register')} style={{ marginTop: 4 }} />
+          <View style={{ marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
+            <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}>
+              <AppText variant="caption" tone="primary" style={{ textDecorationLine: 'underline' }}>Privacy Policy</AppText>
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL(TERMS_URL)}>
+              <AppText variant="caption" tone="primary" style={{ textDecorationLine: 'underline' }}>Terms &amp; Conditions</AppText>
+            </Pressable>
+          </View>
           <AppCard outlined style={{ marginTop: 12, backgroundColor: theme.colors.primaryContainer }}>
             <AppText variant="caption" tone="primary" style={{ textAlign: 'center' }}>
               Demo: restaurant@test.com / password123

@@ -510,6 +510,13 @@ export const batchStatus = async (req: AuthRequest, res: Response) => {
   if (!orders.length) return res.status(404).json({ message: 'Batch not found' });
   if (req.user!.role === 'customer' && orders.some((o: any) => o.customerId.toString() !== req.user!.id))
     return res.status(403).json({ message: 'Forbidden' });
+  if (req.user!.role === 'restaurant') {
+    const owned = await Restaurant.find({ ownerId: req.user!.id, isDeleted: { $ne: true } }).select('_id');
+    const ownedIds = new Set(owned.map((restaurant) => restaurant._id.toString()));
+    if (orders.some((order: any) => !ownedIds.has(order.restaurantId.toString()))) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+  }
   const settlements = await Settlement.find({ orderId: { $in: orders.map((o: any) => o._id) } });
   const byOrder = new Map(settlements.map((s: any) => [s.orderId.toString(), s]));
   const total = orders.reduce((s: number, o: any) => s + o.totalAmount, 0);
@@ -795,5 +802,4 @@ export const webhook = async (req: any, res: Response) => {
   // Always 200 for well-formed posts so Razorpay stops retrying duplicates
   res.json({ received: true });
 };
-
 

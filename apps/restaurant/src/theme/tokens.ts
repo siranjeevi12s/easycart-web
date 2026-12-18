@@ -6,7 +6,7 @@ import {
   statusColors,
   type StatusKind as SharedKind,
   type ThemeMode,
-} from '@easycart/design-tokens';
+} from '../design-tokens';
 
 export const brand = sharedBrand;
 export type StatusKind = SharedKind;
