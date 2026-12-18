@@ -13,14 +13,14 @@ function randomOtp(): string {
 }
 
 /** Issue a fresh OTP for email+purpose. Invalidates any previous active OTP. */
-export async function issueOtp(email: string, purpose: OtpPurpose): Promise<{ otp: string; expiresAt: Date }> {
+export async function issueOtp(email: string, purpose: OtpPurpose): Promise<{ otp: string; expiresAt: Date; recordId: string }> {
   const normalized = email.toLowerCase().trim();
   await OtpCode.deleteMany({ email: normalized, purpose });
   const otp = randomOtp();
   const codeHash = await bcrypt.hash(otp, 10);
   const expiresAt = new Date(Date.now() + OTP_EXPIRES_MINUTES * 60 * 1000);
-  await OtpCode.create({ email: normalized, purpose, codeHash, expiresAt, attempts: 0, consumed: false });
-  return { otp, expiresAt };
+  const record = await OtpCode.create({ email: normalized, purpose, codeHash, expiresAt, attempts: 0, consumed: false });
+  return { otp, expiresAt, recordId: record._id.toString() };
 }
 
 /** Enforce resend cooldown — throws with retryAfterSec when too soon. */

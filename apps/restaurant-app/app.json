@@ -25,7 +25,7 @@
       "bundler": "metro"
     },
     "extra": {
-      "apiUrl": "local server",
+      "apiUrl": "https://easycart-web-production.up.railway.app",
       "privacyPolicyUrl": "https://easycart-demo-dev.netlify.app/privacy-policy",
       "eas": {
         "projectId": "92662440-9d0e-4b68-b027-a77742928d77"

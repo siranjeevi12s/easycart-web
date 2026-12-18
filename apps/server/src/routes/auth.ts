@@ -15,7 +15,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 const router = Router();
 router.post('/register', registerValidator, asyncHandler(register));
 router.post('/login', loginValidator, asyncHandler(login));
-// ---- Restaurant OTP (SMTP) — password+OTP login, verify-then-create register ----
+// ---- Restaurant OTP (email) — password+OTP login, verify-then-create register ----
 router.post('/restaurant/register-otp', restaurantRegisterOtpValidator, asyncHandler(requestRestaurantRegisterOtp));
 router.post('/restaurant/register-verify', restaurantRegisterVerifyValidator, asyncHandler(verifyRestaurantRegister));
 router.post('/restaurant/login-verify', otpVerifyValidator, asyncHandler(verifyRestaurantLogin));

@@ -8,7 +8,7 @@ export default function Settings() {
 
   return (
     <Box>
-      <PageHeader title="Settings" sub="Read-only platform configuration snapshot. Values come from server environment — change them in Azure App settings, never in code." />
+      <PageHeader title="Settings" sub="Read-only platform configuration snapshot. Values come from server environment — change them in Railway service variables, never in code." />
       {isLoading ? <LoadingSkeleton rows={4} /> : isError ? <ErrorState message="Failed to load." onRetry={refetch} /> : (
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: 2.5, maxWidth: 560 }}>
           <Row k="Platform fee (current GMV share)" v={`₹${(data.platformFees || 0).toLocaleString('en-IN')} collected • ${data.orders} orders`} />

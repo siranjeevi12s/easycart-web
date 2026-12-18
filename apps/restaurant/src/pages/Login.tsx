@@ -35,7 +35,7 @@ export default function Login() {
         setCooldown(60);
         setInfo(data.emailDelivered
           ? `Code sent to ${data.email} — check inbox/spam.`
-          : 'SMTP not configured yet — code logged on server console (dev mode). Paste Zoho creds to deliver real emails.');
+          : 'Email delivery disabled in development.');
         if (data._devOtp) setInfo((p) => `${p} [dev code: ${data._devOtp}]`);
       } else if (data.token) {
         // Non-restaurant roles (shouldn't happen here) — legacy direct login
@@ -74,7 +74,7 @@ export default function Login() {
     try {
       const { data } = await api.post('/auth/restaurant/otp-resend', { email, purpose: 'restaurant_login' });
       setCooldown(60);
-      setInfo(data.emailDelivered ? 'New code sent.' : 'SMTP not configured — code logged on server (dev mode).');
+      setInfo(data.emailDelivered ? 'New code sent.' : 'Email delivery disabled in development.');
       if (data._devOtp) setInfo((p) => `${p} [dev code: ${data._devOtp}]`);
     } catch (e: any) {
       setErr(e.response?.data?.message || 'Resend failed');

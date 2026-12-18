@@ -1,40 +1,9 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import appConfig from '../../app.json';
 
-// Lazy load expo-constants to avoid TurboModule crash if native module missing (SDK mismatch)
-let Constants: any = null;
-try {
-  Constants = require('expo-constants').default || require('expo-constants');
-} catch {}
-
-// Server priority: explicit env override first, then the baked-in production URL
-// from app.json, then the live Metro LAN host (local dev server), then the
-// emulator/localhost fallback. Production (https) wins over LAN because a
-// dev phone on Wi-Fi would otherwise point at a possibly-dead :5000 and every
-// call fails with a bare Network Error. Set EXPO_PUBLIC_API_URL to force LAN:
-//   EXPO_PUBLIC_API_URL=http://<pc-lan-ip>:5000 npx expo start
-function getBaseUrl() {
-  if (Platform.OS === 'web') return 'http://localhost:5000';
-  const override = (process as any)?.env?.EXPO_PUBLIC_API_URL;
-  if (override) return String(override).replace(/\/api\/?$/, '');
-  const extraUrl = (Constants as any)?.expoConfig?.extra?.apiUrl;
-  if (extraUrl && /^https:/i.test(String(extraUrl))) return String(extraUrl).replace(/\/api\/?$/, '');
-  // Live debugger host (current LAN IP, e.g. 10.63.39.145:8081)
-  const hostUri: string | undefined =
-    (Constants as any)?.expoConfig?.hostUri ||
-    (Constants as any)?.manifest2?.extra?.expoGo?.debuggerHost ||
-    (Constants as any)?.manifest?.debuggerHost;
-  if (hostUri) {
-    const host = hostUri.split(':')[0];
-    if (host && host !== 'localhost' && host !== '127.0.0.1') return `http://${host}:5000`;
-  }
-  if (extraUrl) return String(extraUrl).replace(/\/api\/?$/, '');
-  // Final fallback: Android emulator -> 10.0.2.2, else localhost
-  return Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
-}
-
-export const BASE_URL = getBaseUrl();
+// REST, checkout and Socket.IO share the same origin on every platform.
+export const BASE_URL = appConfig.expo.extra.apiUrl;
 
 export const api = axios.create({ baseURL: `${BASE_URL}/api`, timeout: 15000 });
 

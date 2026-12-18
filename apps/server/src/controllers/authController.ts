@@ -5,7 +5,19 @@ import { User } from '../models/User';
 import { OtpCode } from '../models/OtpCode';
 import { signToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt';
 import { issueOtp, verifyOtp, assertResendAllowed } from '../services/otpService';
-import { sendOtpEmail, smtpStatus } from '../services/emailService';
+import { sendOtpEmail } from '../services/emailService';
+import type { OtpPurpose } from '../models/OtpCode';
+
+async function issueAndSend(email: string, purpose: OtpPurpose) {
+  const { otp, expiresAt, recordId } = await issueOtp(email, purpose);
+  try {
+    const { delivered } = await sendOtpEmail(email, otp, purpose);
+    return { otp, expiresAt, delivered };
+  } catch (error) {
+    await OtpCode.deleteOne({ _id: recordId });
+    throw error;
+  }
+}
 
 export const register = async (req: Request, res: Response) => {
   const errors = validationResult(req);
@@ -35,7 +47,7 @@ export const login = async (req: Request, res: Response) => {
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) return res.status(401).json({ message: 'Invalid credentials' });
 
-  // Restaurant accounts: password is step 1 — OTP via SMTP is step 2.
+  // Restaurant accounts: password is step 1 — OTP via email is step 2.
   // No tokens are issued here; client must call /restaurant/login-verify.
   // Customer/admin keep the legacy single-step login (unchanged).
   if (user.role === 'restaurant') {
@@ -44,17 +56,13 @@ export const login = async (req: Request, res: Response) => {
     } catch (e: any) {
       if (e.status === 429) return res.status(429).json({ message: e.message, retryAfterSec: e.retryAfterSec, otpRequired: true, email: user.email });
     }
-    const { otp, expiresAt } = await issueOtp(user.email, 'restaurant_login');
-    const { delivered } = await sendOtpEmail(user.email, otp, 'restaurant_login');
-    const s = smtpStatus();
+    const { otp, expiresAt, delivered } = await issueAndSend(user.email, 'restaurant_login');
     return res.json({
       otpRequired: true,
       email: user.email,
-      message: delivered ? 'Verification code sent to your email' : 'SMTP not configured — code logged on server (dev mode)',
+      message: delivered ? 'Verification code sent to your email' : 'Email delivery disabled in development.',
       expiresAt,
-      // Only leak SMTP state (never the OTP) so the UI can hint correctly.
       emailDelivered: delivered,
-      smtpConfigured: s.configured,
       ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
     });
   }
@@ -106,21 +114,12 @@ export const requestRestaurantRegisterOtp = async (req: Request, res: Response) 
   } catch (e: any) {
     return res.status(429).json({ message: e.message, retryAfterSec: e.retryAfterSec });
   }
-  const { otp, expiresAt } = await issueOtp(normalized, 'restaurant_register');
-  let delivered: boolean;
-  try {
-    ({ delivered } = await sendOtpEmail(normalized, otp, 'restaurant_register'));
-  } catch (e) {
-    await OtpCode.deleteMany({ email: normalized, purpose: 'restaurant_register' });
-    throw e;
-  }
-  const s = smtpStatus();
+  const { otp, expiresAt, delivered } = await issueAndSend(normalized, 'restaurant_register');
   res.json({
-    message: delivered ? `Verification code sent to ${normalized}` : 'SMTP not configured — code logged on server (dev mode)',
+    message: delivered ? `Verification code sent to ${normalized}` : 'Email delivery disabled in development.',
     email: normalized,
     expiresAt,
     emailDelivered: delivered,
-    smtpConfigured: s.configured,
     ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
   });
 };
@@ -167,18 +166,10 @@ export const resendRestaurantOtp = async (req: Request, res: Response) => {
   } catch (e: any) {
     return res.status(429).json({ message: e.message, retryAfterSec: e.retryAfterSec });
   }
-  const { otp, expiresAt } = await issueOtp(normalized, purpose);
-  let delivered: boolean;
-  try {
-    ({ delivered } = await sendOtpEmail(normalized, otp, purpose));
-  } catch (e) {
-    await OtpCode.deleteMany({ email: normalized, purpose });
-    throw e;
-  }
-  const s = smtpStatus();
+  const { otp, expiresAt, delivered } = await issueAndSend(normalized, purpose);
   res.json({
-    message: delivered ? 'New code sent' : 'SMTP not configured — code logged on server (dev mode)',
-    expiresAt, emailDelivered: delivered, smtpConfigured: s.configured,
+    message: delivered ? 'New code sent' : 'Email delivery disabled in development.',
+    expiresAt, emailDelivered: delivered,
     ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
   });
 };

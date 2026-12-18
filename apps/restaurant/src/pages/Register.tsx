@@ -35,8 +35,8 @@ export default function Register() {
       const { data } = await api.post('/auth/restaurant/register-otp', { ...form, email: form.email.trim() });
       setStep(2);
       setCooldown(60);
-      show(data.emailDelivered ? `Code sent to ${form.email}` : 'SMTP not configured — code in server log (dev)', 'success');
-      if (data._devOtp) setErr(`DEV ONLY — SMTP not configured. Code: ${data._devOtp}`);
+      show(data.emailDelivered ? `Code sent to ${form.email}` : 'Email delivery disabled in development.', 'success');
+      if (data._devOtp) setErr(`DEV ONLY — code: ${data._devOtp}`);
     } catch (e: any) {
       const msg = e.response?.data?.message || e.response?.data?.errors?.[0]?.msg || 'Failed';
       setErr(msg);
@@ -71,7 +71,7 @@ export default function Register() {
     try {
       const { data } = await api.post('/auth/restaurant/otp-resend', { email: form.email.trim(), purpose: 'restaurant_register' });
       setCooldown(60);
-      show(data.emailDelivered ? 'New code sent' : 'SMTP not configured — code in server log (dev)', 'success');
+      show(data.emailDelivered ? 'New code sent' : 'Email delivery disabled in development.', 'success');
       if (data._devOtp) setErr(`DEV ONLY — code: ${data._devOtp}`);
     } catch (e: any) {
       setErr(e.response?.data?.message || 'Resend failed');

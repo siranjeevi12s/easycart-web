@@ -1,6 +1,8 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env';
 
+import { sendGmail } from './gmail';
+
 export interface SmtpStatus {
   configured: boolean;
   host: string;
@@ -43,30 +45,34 @@ function otpHtml(otp: string, purpose: string, minutes: number): string {
   </div>`;
 }
 
-/**
- * Send OTP email via SMTP (Zoho-ready).
- * Returns { delivered } — false when SMTP is not configured (dev fallback:
- * OTP is logged to console so flows are still testable without creds).
- */
 export async function sendOtpEmail(email: string, otp: string, purpose: string): Promise<{ delivered: boolean }> {
   const s = smtpStatus();
   const minutes = Number(process.env.OTP_EXPIRES_MINUTES || '10');
   const subject = purpose === 'restaurant_register' ? 'EasyCart — verify your restaurant account' : 'EasyCart — your login code';
-  const tx = getTransporter();
-  if (!tx) {
-    if (env.NODE_ENV === 'production') {
-      throw Object.assign(new Error('OTP delivery is unavailable because SMTP is not configured'), { status: 503 });
-    }
-    console.warn(`[otp:${purpose}] SMTP not configured — OTP delivery skipped (set SMTP_HOST/USER/PASS to deliver)`);
-    return { delivered: false };
-  }
-  await tx.sendMail({
-    from: s.from,
-    to: email,
-    subject: `${subject} — ${otp}`,
-    text: `Your EasyCart code is ${otp}. It expires in ${minutes} minutes.`,
+  const gmail = env.EMAIL_PROVIDER === 'gmail_api';
+  const message = {
+    from: gmail ? { name: 'EasyCart', address: env.GMAIL_SENDER_EMAIL } : s.from,
+    to: { name: '', address: email },
+    subject,
+    text: 'Your EasyCart code is ' + otp + '. It expires in ' + minutes + ' minutes.',
     html: otpHtml(otp, purpose, minutes),
-  });
+  };
+  if (gmail) {
+    try {
+      await sendGmail(message);
+    } catch {
+      throw Object.assign(new Error('OTP email delivery failed'), { status: 503 });
+    }
+  } else {
+    const tx = getTransporter();
+    if (!tx) {
+      if (env.NODE_ENV === 'production') {
+        throw Object.assign(new Error('OTP email delivery unavailable'), { status: 503 });
+      }
+      return { delivered: false };
+    }
+    await tx.sendMail(message);
+  }
   return { delivered: true };
 }
 
