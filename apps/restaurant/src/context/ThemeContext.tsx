@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material';
-import { brand, fontFamily, palette } from '@easycart/design-tokens';
+import { brand, fontFamily, palette } from '../design-tokens';
 
 type Mode = 'light' | 'dark';
 interface Ctx { mode: Mode; toggle: () => void }

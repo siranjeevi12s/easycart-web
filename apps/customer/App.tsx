@@ -24,6 +24,7 @@ import PaymentScreen from './src/screens/Payment';
 import OrderTrackingScreen from './src/screens/OrderTracking';
 import OrderHistoryScreen from './src/screens/OrderHistory';
 import ProfileScreen from './src/screens/Profile';
+import PrivacyPolicyScreen from './src/screens/PrivacyPolicy';
 import { AuthContext, CartContext } from './src/context/AppContext';
 
 const Stack = createNativeStackNavigator();
@@ -181,6 +182,7 @@ function InnerApp() {
                 <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ headerShown: true, title: 'Checkout' }} />
                 <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: true, title: 'Secure Payment' }} />
                 <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} options={{ headerShown: true, title: 'Track Order' }} />
+                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
               </>
             )}
           </Stack.Navigator>

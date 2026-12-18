@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5174,
     proxy: {
       '/api': {
-        target: process.env.VITE_API_PROXY || 'http://localhost:5000',
+        target: 'https://easycart-web-production.up.railway.app',
         changeOrigin: true,
       },
     },

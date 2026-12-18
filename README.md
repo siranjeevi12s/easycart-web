@@ -35,13 +35,23 @@ EasyCart/
 └── package.json
 ```
 
+## Railway deployment
+
+The four clients use [EasyCart on Railway](https://easycart-web-production.up.railway.app). This includes local development builds. Use test accounts and avoid real payments during checks. The separate scripts in `scripts/` still target local test servers by default.
+
+1. Deploy the backend from `main` with service root `apps/server` and config file `/railway.json` at the repository root. Run `npm run build` and `npm start` within the service root. Include development dependencies during compilation. The readiness endpoint is `/health`.
+2. Preserve existing service secrets. Check [the template](apps/server/.env.example) and [Gmail instructions](docs/gmail-railway.md). JWT_REFRESH_SECRET must be independent of JWT_SECRET. Set CORS_ORIGIN to the comma-separated web origins, including scheme and no trailing slash. Set CLIENT_URL to the restaurant portal. With the service variables injected, run `node scripts/check-railway.cjs` inside apps/server after building. The check only reports variable names.
+3. Verify [health](https://easycart-web-production.up.railway.app/health) returns HTTP 200. Confirm the payment provider webhook points to `https://easycart-web-production.up.railway.app/api/payments/webhook`. Verify login and email delivery before releasing clients.
+4. Build the Netlify sites from the repository root with `npm run build --workspace=apps/admin` and `npm run build --workspace=apps/restaurant`. Publish their respective `dist` directories. Remove any stale hosted VITE_API_URL override. Both sites include Railway proxy rules.
+5. Rebuild both Expo apps from their respective directories. Existing APKs retain their old settings. Use production signing credentials for distribution. Verify a restaurant receives a new order and the customer receives the ready event.
+
 ## Quick Start
 
 ### 1. Backend
 ```bash
 cd apps/server
 npm install
-cp ../../.env.example .env  # fill MONGODB_URI & JWT_SECRET
+cp .env.example .env  # configure local development values before starting
 npm run dev  # http://localhost:5000
 ```
 

@@ -94,6 +94,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </Box>
       </Drawer>
       <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 1.5, sm: 2, md: 3 }, overflowX: 'hidden' }}>{children}</Container>
+      <Box sx={{ py: 3, borderTop: `1px solid ${theme.palette.divider}` }}>
+        <Container maxWidth="lg" sx={{ px: { xs: 1.5, sm: 2, md: 3 }, display: 'flex', justifyContent: 'center', gap: 3, flexWrap: 'wrap' }}>
+          <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' }, mr: 2 }}>
+            <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+          </Box>
+          <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+            <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
+          </Box>
+          <Typography variant="caption" color="text.secondary" sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+            Contact: siranjeevi12stech@simplecart.me
+          </Typography>
+        </Container>
+      </Box>
     </Box>
   );
 }

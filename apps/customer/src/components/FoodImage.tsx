@@ -5,13 +5,14 @@ import { Icon, useTheme } from 'react-native-paper';
 
 interface Props {
   uri?: string;
+  accessibilityLabel?: string;
   width: number;
   height: number;
   rounded?: boolean;
   style?: StyleProp<ImageStyle>;
 }
 
-export function FoodImage({ uri, width, height, rounded = true, style }: Props) {
+export function FoodImage({ uri, width, height, rounded = true, style, accessibilityLabel }: Props) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
   if (!uri || failed) {
@@ -32,6 +33,7 @@ export function FoodImage({ uri, width, height, rounded = true, style }: Props) 
   return (
     <Image
       source={{ uri }}
+      accessibilityLabel={accessibilityLabel}
       onError={() => setFailed(true)}
       style={[{ width, height }, rounded && { borderRadius: 10 }, style]}
       accessibilityRole="image"

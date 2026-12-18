@@ -19,6 +19,7 @@ import PaymentsScreen from './src/screens/Payments';
 import PromoteScreen from './src/screens/Promote';
 import PromoPayScreen from './src/screens/PromoPay';
 import ProfileScreen from './src/screens/Profile';
+import PrivacyPolicyScreen from './src/screens/PrivacyPolicy';
 import { AuthContext } from './src/context/AppContext';
 
 const Stack = createNativeStackNavigator();
@@ -97,6 +98,7 @@ function InnerApp() {
             <>
               <Stack.Screen name="Main" component={Tabs} />
               <Stack.Screen name="PromoPay" component={PromoPayScreen} options={{ headerShown: true, title: 'Secure Payment' }} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
             </>
           )}
         </Stack.Navigator>

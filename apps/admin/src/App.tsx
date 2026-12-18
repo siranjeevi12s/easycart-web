@@ -21,6 +21,7 @@ const Analytics = lazy(() => import('./pages/Analytics'));
 const Admins = lazy(() => import('./pages/Admins'));
 const Audit = lazy(() => import('./pages/Audit'));
 const Settings = lazy(() => import('./pages/Settings'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 
 function Protected({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/admins" element={<Protected><Admins /></Protected>} />
         <Route path="/audit" element={<Protected><Audit /></Protected>} />
         <Route path="/settings" element={<Protected><Settings /></Protected>} />
+        <Route path="/privacy-policy" element={<Protected><PrivacyPolicy /></Protected>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

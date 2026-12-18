@@ -2,7 +2,7 @@ import axios from 'axios';
 
 /**
  * Production-ready API layer.
- * - baseURL from VITE_API_URL (Netlify/Azure), fallback to relative /api
+ * - baseURL from VITE_API_URL (Netlify/Railway), fallback to relative /api
  *   so the Netlify `_redirects` / proxy rule keeps working.
  * - Single-flight refresh-on-401, safe sign-out, no redirect loops.
  * - Central friendly error formatter so every page shows the same message.

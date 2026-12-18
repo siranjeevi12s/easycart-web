@@ -208,7 +208,7 @@ export default function Profile({ navigation }: any) {
               <Menu.Item leadingIcon="map-marker" onPress={openAddrList} title={`Saved Addresses (${addresses.length})`} />
               <Divider />
               <Menu.Item leadingIcon="credit-card" onPress={() => comingSoon('Payment Methods')} title="Payment Methods" />
-              <Menu.Item leadingIcon="shield-lock" onPress={() => comingSoon('Privacy Policy')} title="Privacy Policy" />
+              <Menu.Item leadingIcon="shield-lock" onPress={() => { setMenuOpen(false); (navigation as any).navigate('PrivacyPolicy'); }} title="Privacy Policy" />
               <Menu.Item leadingIcon="file-document" onPress={() => comingSoon('Terms')} title="Terms & Conditions" />
             </Menu>
           </View>

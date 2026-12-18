@@ -6,6 +6,7 @@ import Orders from './pages/Orders';
 import Menu from './pages/Menu';
 import Profile from './pages/Profile';
 import Payments from './pages/Payments';
+import PrivacyPolicy from './pages/PrivacyPolicy';
 import Layout from './components/Layout';
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -30,6 +31,7 @@ export default function App() {
                 <Route path="/menu" element={<Menu />} />
                 <Route path="/payments" element={<Payments />} />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               </Routes>
             </Layout>
           </Protected>

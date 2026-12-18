@@ -2,24 +2,33 @@ import { Server } from 'socket.io';
 import { verifyToken } from '../utils/jwt';
 import { Restaurant } from '../models/Restaurant';
 import { Order } from '../models/Order';
+import { User } from '../models/User';
+import { isAllowedOrigin } from '../config/origins';
 
 let io: Server;
 
 export const initSocket = (server: any) => {
   io = new Server(server, {
-    cors: { origin: '*', methods: ['GET', 'POST'] },
+    cors: {
+      origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
+      methods: ['GET', 'POST'],
+    },
   });
 
   // Token is REQUIRED: without it anyone could join customer:<any> /
   // restaurant:<any> / order:<any> rooms and receive live orders carrying
   // customer PII + QR pickup codes.
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.query?.token;
     if (!token || typeof token !== 'string') {
       return next(new Error('Authentication required'));
     }
     try {
-      (socket as any).user = verifyToken(token);
+      const payload = verifyToken(token);
+      const user = await User.findById(payload.id).select('_id role isDeleted isSuspended');
+      if (!user || user.isDeleted) return next(new Error('Account removed'));
+      if (user.isSuspended) return next(new Error('Account suspended'));
+      (socket as any).user = { id: user._id.toString(), role: user.role };
       next();
     } catch {
       next(new Error('Invalid token'));

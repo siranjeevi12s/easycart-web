@@ -5,16 +5,23 @@
 #   Restaurant site:  base=(root)  build=npm run build --workspace=@easycart/restaurant  publish=apps/restaurant/dist
 #   Admin site:       base=(root)  build=npm run build --workspace=@easycart/admin       publish=apps/admin/dist
 
-# Both portals call a RELATIVE /api baseURL, so all API traffic proxies to the
-# Azure backend. Without this every data call 404s on Netlify.
+# Relative /api requests on both portals go to the
+# Railway backend. Without this every data call 404s on Netlify.
 [[redirects]]
   from = "/api/*"
-  to = "xxxxxxxxxxxx"
+  to = "https://easycart-web-production.up.railway.app/api/:splat"
+  status = 200
+  force = true
+
+# Public privacy policy page (served directly, before SPA catch-all).
+[[redirects]]
+  from = "/privacy-policy"
+  to = "/privacy-policy.html"
   status = 200
   force = true
 
 # React Router deep links (e.g. /orders on refresh) must serve index.html.
-# MUST stay after the /api rule so API calls are never swallowed by the SPA.
+# MUST stay after the /api and /privacy-policy rules.
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
+import { isAllowedOrigin } from './config/origins';
 
 import authRoutes from './routes/auth';
 import restaurantRoutes from './routes/restaurants';
@@ -32,12 +33,10 @@ app.use(helmet({
   },
 }));
 app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin) return cb(null, true);
-    if ((env.CORS_ORIGIN as any).includes(origin) || origin.startsWith('exp://') || origin.startsWith('http://10.') || origin.startsWith('http://192.168.')) return cb(null, true);
-    return cb(null, true);
-  },
-  credentials: true
+  origin: (origin, cb) => cb(null, isAllowedOrigin(origin)),
+  credentials: false,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Authorization', 'Content-Type'],
 }));
 // Webhook HMACs are computed over RAW bytes — capture before express.json().
 // body-parser skips already-parsed requests, so later express.json() is unaffected.
@@ -67,6 +66,10 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/restaurant/register-otp', authLimiter);
+app.use('/api/auth/restaurant/register-verify', authLimiter);
+app.use('/api/auth/restaurant/login-verify', authLimiter);
+app.use('/api/auth/restaurant/otp-resend', authLimiter);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 

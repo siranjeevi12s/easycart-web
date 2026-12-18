@@ -48,7 +48,7 @@ api.interceptors.response.use(
     const original: any = err.config || {};
     const status = err.response?.status;
     const url: string = original.url || '';
-    const isAuthCall = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh-token');
+    const isAuthCall = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh-token') || url.includes('/auth/restaurant/');
     if (status === 401 && !original._retried && !isAuthCall) {
       original._retried = true;
       const fresh = await refreshAccessToken();

@@ -104,20 +104,15 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        release {
-            // Credentials live in ~/.gradle/gradle.properties (EASYCART_*), never in the repo.
-            storeFile file(findProperty('EASYCART_STORE_FILE') ?: 'easycart-release.key.jks')
-            storePassword findProperty('EASYCART_STORE_PASSWORD')
-            keyAlias findProperty('EASYCART_KEY_ALIAS') ?: 'easycart'
-            keyPassword findProperty('EASYCART_KEY_PASSWORD')
-        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            // Caution! In production, you need to generate your own keystore file.
+            // see https://reactnative.dev/docs/signed-apk-android.
+            signingConfig signingConfigs.debug
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

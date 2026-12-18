@@ -110,6 +110,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </IconButton>
             <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
               <MenuItem disabled>{admin?.email || 'admin'}</MenuItem>
+              <MenuItem component="a" href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</MenuItem>
               <MenuItem onClick={logout}><LogoutIcon fontSize="small" sx={{ mr: 1 }} /> Logout</MenuItem>
             </Menu>
           </Toolbar>
@@ -117,6 +118,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <Container maxWidth="xl" sx={{ py: 3, flex: 1 }}>
           {children}
         </Container>
+        <Box sx={{ py: 3, borderTop: 1, borderColor: 'divider' }}>
+          <Container maxWidth="xl" sx={{ px: 2, display: 'flex', justifyContent: 'center', gap: 3, flexWrap: 'wrap' }}>
+            <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' }, mr: 2 }}>
+              <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+            </Box>
+            <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+              <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
+            </Box>
+            <Typography variant="caption" color="text.secondary" sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+              Contact: siranjeevi12stech@simplecart.me
+            </Typography>
+          </Container>
+        </Box>
       </Box>
     </Box>
   );

@@ -21,10 +21,35 @@ export const env = {
   RATE_LIMIT_MAX: parseInt(process.env.RATE_LIMIT_MAX || '300', 10),
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   CORS_ORIGIN: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(','),
+  EMAIL_PROVIDER: (process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase(),
+  GMAIL_CLIENT_ID: process.env.GMAIL_CLIENT_ID?.trim() || '',
+  GMAIL_CLIENT_SECRET: process.env.GMAIL_CLIENT_SECRET?.trim() || '',
+  GMAIL_REFRESH_TOKEN: process.env.GMAIL_REFRESH_TOKEN?.trim() || '',
+  GMAIL_SENDER_EMAIL: process.env.GMAIL_SENDER_EMAIL?.trim() || '',
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+  SMTP_SECURE: (process.env.SMTP_SECURE || 'false') === 'true',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  SMTP_FROM: process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@easycart.local',
+  OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '10', 10),
+  OTP_MAX_ATTEMPTS: parseInt(process.env.OTP_MAX_ATTEMPTS || '5', 10),
+  OTP_RESEND_COOLDOWN_SEC: parseInt(process.env.OTP_RESEND_COOLDOWN_SEC || '60', 10),
 };
 
 // Production fail-fast: booting with dev-default secrets means anyone holding
 // this repo can forge tokens or payment webhooks. Crash loudly instead of running insecure.
+if (!['gmail_api', 'smtp'].includes(env.EMAIL_PROVIDER)) {
+  throw new Error('[env] EMAIL_PROVIDER must be gmail_api or smtp');
+}
+if (env.EMAIL_PROVIDER === 'gmail_api') {
+  for (const name of ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'GMAIL_SENDER_EMAIL'] as const) {
+    if (!env[name]) throw new Error(`[env] Missing ${name} for gmail_api`);
+  }
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(env.GMAIL_SENDER_EMAIL)) {
+    throw new Error('[env] Invalid GMAIL_SENDER_EMAIL');
+  }
+}
 if (env.NODE_ENV === 'production') {
   const required: Array<[string, string]> = [
     ['JWT_SECRET', env.JWT_SECRET],

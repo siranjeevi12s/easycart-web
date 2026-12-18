@@ -31,11 +31,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetch();
-    const SOCKET_URL = (import.meta as any).env?.VITE_SOCKET_URL || 'http://localhost:5000';
+    const SOCKET_URL = 'https://easycart-web-production.up.railway.app';
     const socket = io(SOCKET_URL, { auth: { token: localStorage.getItem('token') } });
-    // join restaurant room after fetching my restaurants
-    api.get('/restaurants/my').then(({ data }) => {
-      data.forEach((r: any) => socket.emit('join:restaurant', r._id));
+    // Room membership is lost on reconnect.
+    socket.on('connect', () => {
+      api.get('/restaurants/my').then(({ data }) => {
+        data.forEach((r: any) => socket.emit('join:restaurant', r._id));
+      }).catch(() => show('Could not subscribe to live orders', 'error'));
     });
     socket.on('order:new', (order: any) => {
       fetch();

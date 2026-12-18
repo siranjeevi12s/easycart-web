@@ -1,5 +1,5 @@
-import { useEffect, useState, useContext } from 'react';
-import { View, FlatList, Image } from 'react-native';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { View, FlatList, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button as PaperButton, IconButton, Modal, Portal, useTheme } from 'react-native-paper';
 import { api } from '../services/api';
@@ -11,7 +11,11 @@ import { FoodImage } from '../components/FoodImage';
 import { QtyStepper } from '../components/QtyStepper';
 import { EmptyState } from '../components/EmptyState';
 import { ListSkeleton } from '../components/Skeleton';
+import { ErrorBox } from '../components/ErrorBox';
+import { StatusChip } from '../components/StatusChip';
 import { getFavDishes, getFavRestaurants, toggleFavDish, toggleFavRestaurant, type FavDish } from '../utils/favorites';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function Restaurant({ route, navigation }: any) {
   const theme = useTheme();
@@ -20,17 +24,31 @@ export default function Restaurant({ route, navigation }: any) {
   const { restaurant } = route.params;
   const [menu, setMenu] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const { cart, addToCart } = useContext(CartContext);
   const [favRest, setFavRest] = useState(false);
   const [favDishIds, setFavDishIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<any | null>(null);
   const [selQty, setSelQty] = useState(1);
 
+  const loadMenu = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const { data } = await api.get(`/restaurants/${restaurant._id}/menu`);
+      setMenu(data || []);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [restaurant._id]);
+
   useEffect(() => {
-    api.get(`/restaurants/${restaurant._id}/menu`).then(({ data }) => setMenu(data)).catch(() => {}).finally(() => setLoading(false));
+    loadMenu();
     getFavRestaurants().then((f) => setFavRest(f.includes(restaurant._id)));
     getFavDishes().then((f) => setFavDishIds(f.map((d) => d.id)));
-  }, [restaurant._id]);
+  }, [restaurant._id, loadMenu]);
 
   const quickAdd = (item: any, qty = 1) => {
     if (!restaurant.isOpen) return snack.show('Restaurant is closed right now');
@@ -64,91 +82,147 @@ export default function Restaurant({ route, navigation }: any) {
     );
   }
 
+  if (error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top, padding: 16 }}>
+        <ErrorBox message="Unable to load menu" detail="Please check your connection and try again." onRetry={loadMenu} />
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {!!restaurant.image && <Image source={{ uri: restaurant.image }} style={{ width: '100%', height: 180 }} />}
-      <View style={{ padding: 16, paddingBottom: 0, flexDirection: 'row', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="title">{restaurant.name}</AppText>
-          <AppText variant="caption" tone="muted" style={{ marginTop: 2 }}>
-            {restaurant.address} • {restaurant.isOpen ? 'Open' : 'Closed'}
-          </AppText>
-          {!!restaurant.description && (
-            <AppText variant="body" style={{ marginTop: 4 }}>
-              {restaurant.description}
-            </AppText>
-          )}
-        </View>
-        <IconButton
-          icon={favRest ? 'heart' : 'heart-outline'}
-          iconColor={favRest ? theme.colors.error : theme.colors.onSurfaceVariant}
-          onPress={toggleRest}
-          accessibilityLabel={favRest ? 'Remove restaurant from favorites' : 'Save restaurant to favorites'}
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top }}>
+      {/* Cover image */}
+      {restaurant.image && (
+        <FoodImage
+          uri={restaurant.image}
+          width={SCREEN_WIDTH}
+          height={200}
+          rounded={false}
+          style={{ width: '100%', height: 200 }}
+          accessibilityLabel={`Cover photo of ${restaurant.name}`}
+        />
+      )}
+
+      <View style={{ padding: 16, paddingBottom: 8 }}>
+        {/* Restaurant details */}
+        <AppCard padded style={{ marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="title" style={{ marginBottom: 6 }}>
+                {restaurant.name}
+              </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                {restaurant.rating != null && (
+                  <AppText variant="bodyBold" style={{ marginRight: 6 }}>
+                    {restaurant.rating} ★
+                  </AppText>
+                )}
+                <StatusChip status={restaurant.isOpen ? 'Open' : 'Closed'} kind={restaurant.isOpen ? 'success' : 'error'} />
+              </View>
+              {restaurant.address && (
+                <AppText variant="body" tone="muted" style={{ marginBottom: 2 }}>
+                  {restaurant.address}
+                </AppText>
+              )}
+              {restaurant.phone && (
+                <AppText variant="body" tone="muted" style={{ marginBottom: 8 }}>
+                  {restaurant.phone}
+                </AppText>
+              )}
+              {restaurant.description && (
+                <AppText variant="body" tone="text" style={{ lineHeight: 20, marginBottom: 4 }}>
+                  {restaurant.description}
+                </AppText>
+              )}
+            </View>
+            <IconButton
+              icon={favRest ? 'heart' : 'heart-outline'}
+              iconColor={favRest ? theme.colors.error : theme.colors.onSurfaceVariant}
+              onPress={toggleRest}
+              accessibilityLabel={favRest ? 'Remove restaurant from favorites' : 'Save restaurant to favorites'}
+            />
+          </View>
+        </AppCard>
+
+        {/* Menu */}
+        <AppText variant="subheading" style={{ marginBottom: 8 }}>
+          Menu
+        </AppText>
+
+        <FlatList
+          data={menu}
+          keyExtractor={(i) => i._id}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={<EmptyState icon="food" message="No menu items yet." />}
+          renderItem={({ item }) => {
+            const disabled = !item.isAvailable || !restaurant.isOpen;
+            const faved = favDishIds.includes(item._id);
+            return (
+              <AppCard padded={false} onPress={() => openDish(item)} accessibilityLabel={`${item.name}, ₹${item.price}`}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
+                  <View style={{ marginRight: 2 }}>
+                    <FoodImage uri={item.image} width={80} height={80} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <AppText variant="bodyBold" numberOfLines={1} style={{ marginBottom: 2 }}>
+                      {item.name}
+                    </AppText>
+                    {item.description && (
+                      <AppText variant="caption" tone="muted" numberOfLines={2} style={{ marginBottom: 4 }}>
+                        {item.description}
+                      </AppText>
+                    )}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <AppText variant="bodyBold">₹{item.price}</AppText>
+                      <AppText variant="caption" tone="muted">{item.category}</AppText>
+                    </View>
+                    {!item.isAvailable && (
+                      <AppText variant="caption" tone="error" style={{ marginTop: 2 }}>
+                        Unavailable
+                      </AppText>
+                    )}
+                  </View>
+                  <View style={{ gap: 8 }}>
+                    <IconButton
+                      icon={faved ? 'heart' : 'heart-outline'}
+                      size={20}
+                      iconColor={faved ? theme.colors.error : theme.colors.outline}
+                      onPress={() => toggleDish(item)}
+                      style={{ margin: 0 }}
+                      accessibilityLabel={faved ? `Unsave ${item.name}` : `Save ${item.name}`}
+                    />
+                    <PaperButton
+                      mode="contained"
+                      disabled={disabled}
+                      onPress={() => quickAdd(item)}
+                      style={{ borderRadius: 12, minWidth: 70 }}
+                      accessibilityLabel={`Add ${item.name} to cart`}
+                    >
+                      ADD
+                    </PaperButton>
+                  </View>
+                </View>
+              </AppCard>
+            );
+          }}
         />
       </View>
-
-      <FlatList
-        data={menu}
-        keyExtractor={(i) => i._id}
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <AppText variant="subheading" style={{ marginBottom: 8 }}>
-            Menu — tap a dish for details
-          </AppText>
-        }
-        ListEmptyComponent={<EmptyState icon="food" message="No menu items yet." />}
-        renderItem={({ item }) => {
-          const disabled = !item.isAvailable || !restaurant.isOpen;
-          const faved = favDishIds.includes(item._id);
-          return (
-            <AppCard padded={false} onPress={() => openDish(item)} accessibilityLabel={`${item.name}, ₹${item.price}`}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View style={{ margin: 8 }}>
-                  <FoodImage uri={item.image} width={90} height={90} />
-                </View>
-                <View style={{ flex: 1, padding: 10, paddingLeft: 2 }}>
-                  <AppText variant="bodyBold">{item.name}</AppText>
-                  <AppText variant="caption" tone="muted" numberOfLines={2}>
-                    {item.description}
-                  </AppText>
-                  <AppText variant="bodyBold" style={{ marginTop: 4 }}>
-                    ₹{item.price} <AppText variant="caption" tone="muted">• {item.category}</AppText>
-                  </AppText>
-                  {!item.isAvailable && (
-                    <AppText variant="caption" tone="error">
-                      Unavailable
-                    </AppText>
-                  )}
-                </View>
-                <IconButton
-                  icon={faved ? 'heart' : 'heart-outline'}
-                  size={18}
-                  iconColor={faved ? theme.colors.error : theme.colors.outline}
-                  onPress={() => toggleDish(item)}
-                  style={{ margin: 0 }}
-                  accessibilityLabel={faved ? `Unsave ${item.name}` : `Save ${item.name}`}
-                />
-                <PaperButton
-                  mode="contained"
-                  disabled={disabled}
-                  onPress={() => quickAdd(item)}
-                  style={{ marginRight: 10, borderRadius: 12 }}
-                  accessibilityLabel={`Add ${item.name} to cart`}
-                >
-                  ADD
-                </PaperButton>
-              </View>
-            </AppCard>
-          );
-        }}
-      />
 
       {cart.items.length > 0 && (
         <PaperButton
           mode="contained"
           onPress={() => navigation.navigate('Checkout')}
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0, borderRadius: 0, paddingBottom: insets.bottom + 4, backgroundColor: theme.colors.primary }}
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            borderRadius: 0,
+            paddingBottom: insets.bottom + 4,
+            backgroundColor: theme.colors.primary,
+          }}
           contentStyle={{ minHeight: 56 }}
           textColor={theme.colors.onPrimary}
           accessibilityLabel="Go to cart"
@@ -162,9 +236,12 @@ export default function Restaurant({ route, navigation }: any) {
         <Modal visible={!!selected} onDismiss={() => setSelected(null)} contentContainerStyle={{ backgroundColor: theme.colors.surface, margin: 20, borderRadius: 16, overflow: 'hidden' }}>
           {selected && (
             <View>
-              {!!selected.image && <FoodImage uri={selected.image} width={9999} height={220} rounded={false} style={{ width: '100%' }} />}
+              {!!selected.image && (
+                <FoodImage uri={selected.image} width={SCREEN_WIDTH} height={220} rounded={false} style={{ width: '100%' }} />
+              )}
+              <IconButton icon="close" onPress={() => setSelected(null)} style={{ position: 'absolute', top: 12, right: 12, zIndex: 10 }} accessibilityLabel="Close" />
               <View style={{ padding: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <AppText variant="heading" style={{ flex: 1 }}>
                     {selected.name}
                   </AppText>
