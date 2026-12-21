@@ -73,6 +73,14 @@ app.use('/api/auth/restaurant/otp-resend', authLimiter);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 
+// The catalog contains demo listings. Keep both app and hosted checkout
+// unavailable until genuine merchants have been approved server-side.
+const checkoutPaused: express.RequestHandler = (_req, res) => {
+  res.status(403).json({ code: 'CHECKOUT_PAUSED', message: 'Checkout is disabled for demo listings.' });
+};
+app.post(['/api/orders', '/api/payments/create'], checkoutPaused);
+app.get('/api/payments/checkout/:rzpOrderId', checkoutPaused);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/restaurants', restaurantRoutes);
 app.use('/api', menuRoutes);

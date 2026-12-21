@@ -6,6 +6,17 @@ import { initSocket } from './sockets';
 
 const start = async () => {
   await connectDB();
+  if (env.RAZORPAY_KEY_ID.startsWith('rzp_live_')) {
+    // Authenticate read-only without creating an order or logging payment data.
+    const auth = Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64');
+    void fetch('https://api.razorpay.com/v1/orders?count=1', {
+      headers: { Authorization: 'Basic ' + auth },
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    }).then(async response => {
+      console.log('Razorpay live orders check HTTP', response.status);
+      await response.body?.cancel();
+    }).catch(() => console.warn('Razorpay live orders check unavailable'));
+  }
   const server = http.createServer(app);
   initSocket(server);
   server.listen(env.PORT, '0.0.0.0', () => {
