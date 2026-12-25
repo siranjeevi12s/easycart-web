@@ -1,3 +1,4 @@
+import { records } from '../hooks';
 import { useEffect, useState } from 'react';
 import { Avatar, Box, Button, FormControl, InputLabel, MenuItem, Select, Switch } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,8 +15,9 @@ export default function MenuAdmin() {
 
   useEffect(() => {
     api.get('/admin/restaurants', { params: { limit: 100 } }).then((r) => {
-      setRestaurants(r.data.data || []);
-      if (r.data.data?.[0] && !restId) setRestId(r.data.data[0]._id);
+      const rows = records(r.data?.data).filter(row => row._id);
+      setRestaurants(rows);
+      if (rows.length && !restId) setRestId(rows[0]._id);
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -45,7 +47,7 @@ export default function MenuAdmin() {
         <InputLabel>Restaurant</InputLabel>
         <Select value={restId} label="Restaurant" onChange={(e) => setRestId(e.target.value)}>
           {restaurants.map((r: any) => (
-            <MenuItem key={r._id} value={r._id}>{r.name}</MenuItem>
+            <MenuItem key={r._id} value={r._id}>{r.name || 'Unnamed restaurant'}</MenuItem>
           ))}
         </Select>
       </FormControl>
@@ -55,20 +57,20 @@ export default function MenuAdmin() {
         <DataTable
           cols={[
             { key: 'img', label: '', render: (it: any) => <Avatar src={it.image} alt={it.name} variant="rounded" sx={{ width: 44, height: 44 }} /> },
-            { key: 'name', label: 'Item', value: (it: any) => <b>{it.name}</b> },
+            { key: 'name', label: 'Item', value: (it: any) => <b>{it.name || '—'}</b> },
             { key: 'cat', label: 'Category', value: (it: any) => it.category || '—' },
             { key: 'price', label: 'Price', value: (it: any) => fmtINR(it.price) },
-            { key: 'avail', label: 'Available', render: (it: any) => <StatusChip status={it.isAvailable ? 'Available' : 'Disabled'} /> },
+            { key: 'avail', label: 'Available', render: (it: any) => <StatusChip status={it.isAvailable == null ? 'Unknown' : it.isAvailable ? 'Available' : 'Disabled'} /> },
             {
               key: 'actions', label: 'Actions', render: (it: any) => (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                  <Switch size="small" checked={!!it.isAvailable} onChange={() => toggleAvail.mutate(it)} aria-label={`Toggle ${it.name}`} />
+                  <Switch size="small" disabled={it.isAvailable == null} checked={!!it.isAvailable} onChange={() => toggleAvail.mutate(it)} aria-label={`Toggle ${it.name}`} />
                   <Button size="small" color="error" onClick={() => setDeactivate(it)}>Deactivate</Button>
                 </Box>
               ),
             },
           ]}
-          rows={menu.data || []}
+          rows={records(menu.data)}
           total={(menu.data || []).length}
           page={1}
           limit={Math.max(10, (menu.data || []).length)}

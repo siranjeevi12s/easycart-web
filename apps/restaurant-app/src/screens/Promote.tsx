@@ -45,8 +45,8 @@ export default function Promote({ navigation }: any) {
   const promoErrorMessage = (e: any) => {
     const status = e?.response?.status;
     if (status === 404)
-      return 'Promotions not available on this server (404). It needs the latest server build — deploy it, then retry.';
-    if (!e?.response) return 'Cannot reach the server. Check your connection and that the backend is running.';
+      return 'Promotions are temporarily unavailable. Try again later.';
+    if (!e?.response) return 'Check your connection and try again.';
     return e.response?.data?.message || 'Failed to load promotions.';
   };
 
@@ -172,14 +172,12 @@ export default function Promote({ navigation }: any) {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
-      <AppText variant="title">Promote</AppText>
+      <AppText variant="title">Promotions</AppText>
       <AppText variant="body" tone="muted" style={{ marginBottom: 4 }}>
-        Sponsored placement in the customer app's Featured carousel.
+        Feature your restaurant on the customer home screen.
       </AppText>
-      <AppText variant="tiny" tone="faint" style={{ marginBottom: 12 }}>
-        Server: {BASE_URL}
-      </AppText>
-      {loadError && <ErrorBox message={loadError} detail={BASE_URL} onRetry={() => { setRefreshing(true); load(); }} />}
+
+      {loadError && <ErrorBox message={loadError} onRetry={() => { setRefreshing(true); load(); }} />}
       <SegmentedButtons
         value={tab}
         onValueChange={setTab}
@@ -214,7 +212,12 @@ export default function Promote({ navigation }: any) {
               <AppText variant="heading" style={{ marginTop: 8 }}>
                 ₹{p.price} <AppText variant="caption" tone="muted">• {p.durationDays} days • starts after admin approval</AppText>
               </AppText>
-              <AppButton title="Buy & Pay" compact onPress={() => buy(p)} loading={buyingId === p._id} style={{ marginTop: 8 }} />
+              {Number(p.price) > 0 && /\bfree\b/i.test(p.name ?? '') && (
+                <AppText variant="caption" tone="error" style={{ marginTop: 6 }}>
+                  This is a paid package despite its name. Confirm the offer with support before paying.
+                </AppText>
+              )}
+              <AppButton title={`Buy for ₹${p.price}`} compact onPress={() => buy(p)} loading={buyingId === p._id} style={{ marginTop: 8 }} />
             </AppCard>
           ))}
           {packages.length === 0 && (

@@ -1,3 +1,4 @@
+import { records, fmtINR } from '../hooks';
 import { useEffect, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
 import axios from 'axios';
@@ -19,7 +20,8 @@ export default function Promotions() {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get<any[]>('/promos/admin/packages');
+      const { data: rows } = await api.get<any[]>('/promos/admin/packages');
+      const data = records(rows);
       setPage({ data, page: 1, limit: data.length || 20, total: data.length, pages: 1 });
     } catch (e) {
       // 404 here almost always means the backend predates the promos API —
@@ -37,7 +39,7 @@ export default function Promotions() {
 
   const startAdd = () => { setForm(EMPTY); setEditing(null); setOpen(true); };
   const startEdit = (p: any) => {
-    setForm({ name: p.name, description: p.description || '', durationDays: p.durationDays, price: p.price, priority: p.priority });
+    setForm({ name: p.name || '', description: p.description || '', durationDays: p.durationDays ?? '', price: p.price ?? '', priority: p.priority ?? '' });
     setEditing(p._id);
     setOpen(true);
   };
@@ -81,15 +83,15 @@ export default function Promotions() {
         <DataTable
           cols={[
             { key: 'name', label: 'Package', render: (p) => <b>{p.name}</b> },
-            { key: 'dur', label: 'Duration', value: (p) => `${p.durationDays} days` },
-            { key: 'price', label: 'Price', value: (p) => `₹${p.price}` },
+            { key: 'dur', label: 'Duration', value: (p) => `${p.durationDays ?? '—'} days` },
+            { key: 'price', label: 'Price', value: (p) => fmtINR(p.price) },
             { key: 'pri', label: 'Priority', value: (p) => p.priority },
-            { key: 'status', label: 'Status', render: (p) => <StatusChip status={p.isActive ? 'Active' : 'Disabled'} /> },
+            { key: 'status', label: 'Status', render: (p) => <StatusChip status={p.isActive == null ? 'Unknown' : p.isActive ? 'Active' : 'Disabled'} /> },
             {
               key: 'actions', label: 'Actions', render: (p) => (
                 <Stack direction="row" spacing={1}>
                   <Button size="small" variant="outlined" onClick={() => startEdit(p)}>Edit</Button>
-                  <Button size="small" variant="outlined" color={p.isActive ? 'warning' : 'success'} onClick={() => toggle(p)}>
+                  <Button size="small" variant="outlined" disabled={p.isActive == null} color={p.isActive ? 'warning' : 'success'} onClick={() => toggle(p)}>
                     {p.isActive ? 'Disable' : 'Enable'}
                   </Button>
                 </Stack>

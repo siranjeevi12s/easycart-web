@@ -186,8 +186,7 @@ export function FeaturedCarousel({ onOpen, refreshSignal, fallback }: Props) {
               )}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 6 }}>
                 <AppText variant="captionBold">
-                  <AppText variant="captionBold" tone="star">★ </AppText>
-                  {Number(item.rating ?? 4.5).toFixed(1)}
+                  {Number(item.rating) > 0 && Number(item.rating) <= 5 ? '★ ' + Number(item.rating).toFixed(1) : 'Not rated'}
                 </AppText>
                 {!!item.offerText && (
                   <AppText variant="caption" tone="success" numberOfLines={1} style={{ flex: 1 }}>

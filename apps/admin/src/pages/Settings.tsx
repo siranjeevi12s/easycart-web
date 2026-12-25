@@ -1,3 +1,4 @@
+import { fmtINR } from '../hooks';
 import { Box, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '../services/api';
@@ -8,10 +9,10 @@ export default function Settings() {
 
   return (
     <Box>
-      <PageHeader title="Settings" sub="Read-only platform configuration snapshot. Values come from server environment — change them in Railway service variables, never in code." />
-      {isLoading ? <LoadingSkeleton rows={4} /> : isError ? <ErrorState message="Failed to load." onRetry={refetch} /> : (
+      <PageHeader title="Settings" sub="Read-only platform configuration snapshot. Values come from server environment — change them in Render service variables, never in code." />
+      {isLoading ? <LoadingSkeleton rows={4} /> : isError || !data ? <ErrorState message="Failed to load." onRetry={refetch} /> : (
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: 2.5, maxWidth: 560 }}>
-          <Row k="Platform fee (current GMV share)" v={`₹${(data.platformFees || 0).toLocaleString('en-IN')} collected • ${data.orders} orders`} />
+          <Row k="Platform fee (current GMV share)" v={`${fmtINR(data.platformFees)} collected • ${data.orders ?? '—'} orders`} />
           <Row k="Role model" v="Single admin role (super/ops/support/finance hierarchy not implemented)" />
           <Row k="Auth" v="JWT access + rotating refresh (existing backend architecture)" />
           <Row k="Gateway" v="Razorpay (test/live by server keys); secrets server-side only" />

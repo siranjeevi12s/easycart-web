@@ -11,11 +11,10 @@ interface Props {
 
 export function QtyStepper({ quantity, onChange, small = false }: Props) {
   const theme = useTheme();
-  const size = small ? 26 : 32;
+  const size = small ? 36 : 42;
   return (
     <View
-      accessible
-      accessibilityLabel={`Quantity ${quantity}`}
+
       style={{
       flexDirection: 'row',
       alignItems: 'center',
@@ -26,17 +25,19 @@ export function QtyStepper({ quantity, onChange, small = false }: Props) {
     >
       <IconButton
         icon="minus"
-        size={small ? 14 : 16}
+        size={18}
+        hitSlop={4}
         onPress={() => onChange(-1)}
         style={{ margin: 0, width: size, height: size }}
         accessibilityLabel="Decrease quantity"
       />
-      <AppText variant="bodyBold" style={{ paddingHorizontal: 8, minWidth: 28, textAlign: 'center' }}>
+      <AppText accessibilityLiveRegion="polite" accessibilityLabel={"Quantity " + quantity} variant="bodyBold" style={{ paddingHorizontal: 8, minWidth: 28, textAlign: 'center' }}>
         {quantity}
       </AppText>
       <IconButton
         icon="plus"
-        size={small ? 14 : 16}
+        size={18}
+        hitSlop={4}
         onPress={() => onChange(1)}
         style={{ margin: 0, width: size, height: size }}
         accessibilityLabel="Increase quantity"

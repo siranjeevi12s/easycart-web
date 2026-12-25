@@ -75,21 +75,21 @@ export default function Restaurants({ pendingOnly = false }: { pendingOnly?: boo
       {list.isLoading ? <LoadingSkeleton /> : list.isError ? <ErrorState message="Failed to load restaurants." onRetry={list.refetch} /> : (
         <DataTable
           cols={[
-            { key: 'name', label: 'Restaurant', value: (r: any) => <b>{r.name}</b> },
+            { key: 'name', label: 'Restaurant', value: (r: any) => <b>{r.name || '—'}</b> },
             { key: 'owner', label: 'Owner', value: (r: any) => r.ownerId?.email || '—' },
             { key: 'addr', label: 'Location', value: (r: any) => (r.address || '').slice(0, 40) },
             { key: 'created', label: 'Registered', value: (r: any) => fmtDate(r.createdAt) },
-            { key: 'approval', label: 'Approval', render: (r: any) => <StatusChip status={r.approvalStatus || 'pending'} /> },
-            { key: 'active', label: 'Live', render: (r: any) => <StatusChip status={r.isActive ? 'Active' : 'Hidden'} /> },
+            { key: 'approval', label: 'Approval', render: (r: any) => <StatusChip status={r.approvalStatus || 'Unknown'} /> },
+            { key: 'active', label: 'Live', render: (r: any) => <StatusChip status={r.isActive == null ? 'Unknown' : r.isActive ? 'Active' : 'Hidden'} /> },
             {
-              key: 'actions', label: 'Actions', render: (r: any) => (
+              key: 'actions', label: 'Actions', render: (r: any) => !r._id || !r.approvalStatus ? 'Unavailable' : (
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                  {r.approvalStatus !== 'approved' && <Button size="small" variant="contained" color="success" onClick={() => setAction({ target: r, kind: 'approve' })}>Approve</Button>}
+                  {['pending', 'under_review'].includes(r.approvalStatus) && <Button size="small" variant="contained" color="success" onClick={() => setAction({ target: r, kind: 'approve' })}>Approve</Button>}
                   {r.approvalStatus === 'pending' && <Button size="small" variant="outlined" onClick={() => setAction({ target: r, kind: 'review' })}>Review</Button>}
                   {!['rejected'].includes(r.approvalStatus) && <Button size="small" variant="outlined" color="error" onClick={() => setAction({ target: r, kind: 'reject' })}>Reject</Button>}
                   {r.approvalStatus !== 'suspended' && <Button size="small" variant="outlined" color="error" onClick={() => setAction({ target: r, kind: 'suspend' })}>Suspend</Button>}
                   {['rejected', 'suspended'].includes(r.approvalStatus) && <Button size="small" variant="outlined" onClick={() => setAction({ target: r, kind: 'approve' })}>Re-approve</Button>}
-                  <Button size="small" onClick={() => setAction({ target: r, kind: 'toggle' })}>Toggle</Button>
+                  <Button size="small" disabled={r.isActive == null} onClick={() => setAction({ target: r, kind: 'toggle' })}>Toggle</Button>
                   <Button size="small" variant="outlined" color="error" onClick={() => setAction({ target: r, kind: 'delete' })}>Delete</Button>
                 </Box>
               ),
@@ -107,7 +107,7 @@ export default function Restaurants({ pendingOnly = false }: { pendingOnly?: boo
 
       <ConfirmDialog
         open={!!action}
-        title={t ? `${t.title} — ${action?.target?.name}` : ''}
+        title={t ? `${t.title} — ${action?.target?.name || 'Unnamed restaurant'}` : ''}
         body={t?.body || ''}
         confirmLabel={t?.confirm}
         danger={t?.danger}

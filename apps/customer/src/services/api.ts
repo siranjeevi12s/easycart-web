@@ -5,7 +5,7 @@ import appConfig from '../../app.json';
 // REST, checkout and Socket.IO share the same origin on every platform.
 export const BASE_URL = appConfig.expo.extra.apiUrl;
 
-export const api = axios.create({ baseURL: `${BASE_URL}/api`, timeout: 15000 });
+export const api = axios.create({ baseURL: `${BASE_URL}/api`, timeout: 120000 });
 
 // Log base URL once for debugging Network Error
 console.log('[EasyCart] API BASE_URL:', BASE_URL);
@@ -39,7 +39,7 @@ async function refreshAccessToken(): Promise<string | null> {
       try {
         const rt = await getRefreshToken();
         if (!rt) return null;
-        const { data } = await axios.post(`${BASE_URL}/api/auth/refresh-token`, { refreshToken: rt }, { timeout: 15000 });
+        const { data } = await axios.post(`${BASE_URL}/api/auth/refresh-token`, { refreshToken: rt }, { timeout: 120000 });
         if (!data?.token) return null;
         await saveSession(data.token, data.refreshToken);
         return data.token as string;

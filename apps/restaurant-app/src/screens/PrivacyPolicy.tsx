@@ -1,50 +1,31 @@
-import React, { useState } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Screen } from '../components/Screen';
-import { AppText } from '../components/AppText';
-import { AppCard } from '../components/AppCard';
+import { useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppButton } from '../components/AppButton';
+import { ErrorBox } from '../components/ErrorBox';
+import config from '../../app.json';
 
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const uri = config.expo.extra.privacyPolicyUrl;
 
-export default function PrivacyPolicy({ navigation }: any) {
-  const [loading, setLoading] = useState(true);
-
+export default function PrivacyPolicy() {
+  const theme = useTheme();
+  const { bottom } = useSafeAreaInsets();
+  const [failed, setFailed] = useState(false);
   return (
-    <Screen padded={false} topPad={0}>
-      <AppCard padded={false} style={styles.card}>
-        <AppText variant="subheading" style={styles.header}>Privacy Policy</AppText>
-        <AppText variant="caption" tone="muted" style={styles.sub}>
-          Last updated: December 7, 2026 &nbsp;•&nbsp; Version 1.0
-        </AppText>
-        <View style={styles.webviewContainer}>
-          {loading ? (
-            <View style={styles.loading}>
-              <ActivityIndicator size="large" color="#1D4ED8" />
-            </View>
-          ) : (
-            <WebView
-              source={{ uri: PRIVACY_POLICY_URL }}
-              originWhitelist={['*']}
-              javaScriptEnabled={true}
-              domStorageEnabled={true}
-              onLoadStart={() => setLoading(true)}
-              onLoadEnd={() => setLoading(false)}
-              onError={() => setLoading(false)}
-              style={styles.webview}
-            />
-          )}
+    <View style={{ flex: 1, paddingBottom: bottom, backgroundColor: theme.colors.surface }}>
+      {failed ? (
+        <View style={{ flex: 1, justifyContent: 'center', padding: 18 }}>
+          <ErrorBox message="Couldn’t load the privacy policy" detail="Check your connection or open the page in your browser." onRetry={() => setFailed(false)} />
         </View>
-      </AppCard>
-    </Screen>
+      ) : (
+        <WebView source={{ uri }} startInLoadingState
+          renderLoading={() => <ActivityIndicator accessibilityLabel="Loading privacy policy" color={theme.colors.onSurface} style={{ position: 'absolute', alignSelf: 'center', top: '40%' }} />}
+          onError={() => setFailed(true)} onHttpError={() => setFailed(true)} />
+      )}
+      <AppButton title="Open in browser" variant="text" icon="open-in-new"
+        onPress={() => Linking.openURL(uri).catch(() => setFailed(true))} />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { marginBottom: 0, borderRadius: 0, shadowOpacity: 0, elevation: 0, borderWidth: 0 },
-  header: { fontSize: 20, marginBottom: 4 },
-  sub: { marginBottom: 12 },
-  webviewContainer: { flex: 1, borderTopWidth: 1, borderColor: '#E5E7EB' },
-  webview: { flex: 1 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-});

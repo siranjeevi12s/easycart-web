@@ -54,7 +54,7 @@ export function useAdminList<T>(
     setSearch: setSearchDebounced,
     setFilter,
     ...query,
-    rows: query.data?.data || [],
+    rows: records<T>(query.data?.data),
     total: query.data?.total || 0,
     onPage: (p: number, l: number) => {
       setPage(p);
@@ -63,6 +63,21 @@ export function useAdminList<T>(
   };
 }
 
-export const fmtINR = (n: unknown) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
-export const fmtDate = (d: unknown) => (d ? new Date(String(d)).toLocaleString() : '—');
-export const fmtDay = (d: unknown) => (d ? new Date(String(d)).toLocaleDateString() : '—');
+export function records<T = any>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(row => row && typeof row === 'object') : [];
+}
+
+export function fmtINR(value: unknown) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return '—';
+  const amount = Number(value);
+  return Number.isFinite(amount) ? '₹' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+}
+
+export function fmtDate(value: unknown, dateOnly = false) {
+  if (typeof value !== 'string' && typeof value !== 'number') return '—';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return dateOnly ? date.toLocaleDateString() : date.toLocaleString();
+}
+
+export const fmtDay = (value: unknown) => fmtDate(value, true);

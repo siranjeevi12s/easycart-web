@@ -8,7 +8,7 @@ function build(mode: 'light' | 'dark'): MD3Theme {
   return {
     ...base,
     dark: mode === 'dark',
-    roundness: 14,
+    roundness: 4,
     colors: {
       ...base.colors,
       primary: p.primary,
@@ -16,7 +16,9 @@ function build(mode: 'light' | 'dark'): MD3Theme {
       primaryContainer: p.primarySoft,
       onPrimaryContainer: p.text,
       secondary: p.muted,
-      background: p.background,
+      background: mode === 'light' ? '#F7F8FA' : '#101417',
+      secondaryContainer: p.primarySoft,
+      onSecondaryContainer: p.text,
       onBackground: p.text,
       surface: p.surface,
       onSurface: p.text,

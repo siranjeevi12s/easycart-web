@@ -1,3 +1,4 @@
+import { ErrorBox } from '../components/ErrorBox';
 import { useState, useCallback, useContext } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
@@ -17,6 +18,7 @@ export default function OrderHistory({ navigation }: any) {
   const theme = useTheme();
   const snack = useSnackbar();
   const { addToCart, clearCart } = useContext(CartContext);
+  const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,8 +28,10 @@ export default function OrderHistory({ navigation }: any) {
     if (!silent) setLoading(true);
     try {
       const { data } = await api.get('/orders');
-      setOrders(Array.isArray(data) ? data : []);
-    } catch {}
+      if (!Array.isArray(data)) throw new Error();
+      setOrders(data.filter(o => o?._id));
+      setFailed(false);
+    } catch { setFailed(true); }
     setLoading(false);
     setRefreshing(false);
   };
@@ -59,30 +63,32 @@ export default function OrderHistory({ navigation }: any) {
       <AppText variant="title" style={{ marginBottom: 12 }}>
         Order History
       </AppText>
+      {failed && <ErrorBox message="Couldn’t refresh your orders" onRetry={() => load()} />}
       <FlatList
         data={orders}
         keyExtractor={(i) => i._id}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(true); }} colors={[theme.colors.primary]} />}
-        ListEmptyComponent={<EmptyState icon="package-variant" message="No orders yet." hint="Search a restaurant and pre-order!" />}
+        ListEmptyComponent={failed ? null : <EmptyState icon="package-variant" message="No orders yet." hint="Your past orders and pickup details will appear here." />}
         renderItem={({ item }) => (
           <AppCard onPress={() => navigation.navigate('OrderTracking', { orderId: item._id })} accessibilityLabel={`Order ${item.orderNumber}, ${item.orderStatus}`}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <AppText variant="bodyBold">{item.orderNumber}</AppText>
+              <AppText variant="bodyBold" style={{ flex: 1 }}>{item.orderNumber || "Order"}</AppText>
               <StatusChip status={item.orderStatus} />
             </View>
             <AppText variant="caption" tone="muted" style={{ marginTop: 4 }}>
               {new Date(item.createdAt).toLocaleString()} • ₹{item.totalAmount}
             </AppText>
             <AppText variant="body" style={{ marginTop: 6 }} numberOfLines={1}>
-              {item.items.map((it: any) => `${it.quantity}× ${it.name}`).join(', ')}
+              {(Array.isArray(item.items) ? item.items.filter(Boolean) : []).map((it: any) => `${it.quantity}× ${it.name}`).join(', ')}
             </AppText>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              <AppButton title="Track" compact variant="outline" onPress={() => navigation.navigate('OrderTracking', { orderId: item._id })} style={{ flex: 1 }} />
+              <AppButton title="Details" compact variant="outline" onPress={() => navigation.navigate('OrderTracking', { orderId: item._id })} style={{ flex: 1 }} />
               <AppButton
-                title={reorderingId === item._id ? 'Adding…' : 'Reorder'}
+                title={reorderingId === item._id ? 'Adding…' : 'Add to cart'}
                 compact
                 onPress={() => reorder(item)}
+                disabled={!Array.isArray(item.items) || !item.items.length || item.items.some((it: any) => !it?.name || it.price == null)}
                 loading={reorderingId === item._id}
                 style={{ flex: 1 }}
               />

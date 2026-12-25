@@ -1,3 +1,4 @@
+import { records } from '../hooks';
 import { useState } from 'react';
 import { Box, Button, Chip, Drawer, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -40,16 +41,16 @@ export default function Owners() {
       {list.isLoading ? <LoadingSkeleton /> : list.isError ? <ErrorState message="Failed to load owners." onRetry={list.refetch} /> : (
         <DataTable
           cols={[
-            { key: 'name', label: 'Owner', value: (o: any) => <b>{o.name}</b> },
+            { key: 'name', label: 'Owner', value: (o: any) => <b>{o.name || '—'}</b> },
             { key: 'email', label: 'Email', value: (o: any) => o.email },
-            { key: 'count', label: 'Restaurants', value: (o: any) => <Chip size="small" label={`${o.restaurantCount} (${(o.restaurants || []).filter((r: any) => r.approvalStatus === 'approved').length} live)`} /> },
+            { key: 'count', label: 'Restaurants', value: (o: any) => <Chip size="small" label={`${o.restaurantCount ?? '—'} (${records(o.restaurants).filter((r: any) => r.approvalStatus === 'approved').length} live)`} /> },
             { key: 'created', label: 'Registered', value: (o: any) => fmtDate(o.createdAt) },
-            { key: 'status', label: 'Account', render: (o: any) => <StatusChip status={o.isSuspended ? 'suspended' : 'Active'} /> },
+            { key: 'status', label: 'Account', render: (o: any) => <StatusChip status={o.isSuspended == null ? 'Unknown' : o.isSuspended ? 'suspended' : 'Active'} /> },
             {
               key: 'actions', label: 'Actions', render: (o: any) => (
                 <Box sx={{ display: 'flex', gap: 1 }}>
                   <Button size="small" variant="outlined" onClick={() => setDetail(o)}>View</Button>
-                  <Button size="small" variant="outlined" color={o.isSuspended ? 'success' : 'error'} onClick={() => setSuspendTarget(o)}>
+                  <Button size="small" variant="outlined" disabled={o.isSuspended == null} color={o.isSuspended ? 'success' : 'error'} onClick={() => setSuspendTarget(o)}>
                     {o.isSuspended ? 'Reactivate' : 'Suspend'}
                   </Button>
                 </Box>
@@ -71,11 +72,11 @@ export default function Owners() {
           <Box sx={{ p: 3 }}>
             <Typography variant="h6" fontWeight={700}>{detail.name}</Typography>
             <Typography color="text.secondary" variant="body2">{detail.email} • {detail.phone || 'no phone'}</Typography>
-            <Box sx={{ mt: 1 }}><StatusChip status={detail.isSuspended ? 'suspended' : 'Active'} /></Box>
+            <Box sx={{ mt: 1 }}><StatusChip status={detail.isSuspended == null ? 'Unknown' : detail.isSuspended ? 'suspended' : 'Active'} /></Box>
             <Typography fontWeight={700} sx={{ mt: 3, mb: 1 }}>Associated restaurants ({detail.restaurantCount})</Typography>
-            {(detail.restaurants || []).map((r: any) => (
+            {records(detail.restaurants).map((r: any) => (
               <Box key={r._id} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5, mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="body2"><b>{r.name}</b></Typography>
+                <Typography variant="body2"><b>{r.name || '—'}</b></Typography>
                 <StatusChip status={r.approvalStatus} />
               </Box>
             ))}

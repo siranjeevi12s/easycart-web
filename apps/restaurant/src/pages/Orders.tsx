@@ -1,3 +1,4 @@
+import { records } from '../display';
 import { useEffect, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, FormControl, InputLabel, MenuItem, Select, Stack, Tabs, Tab, TextField, Typography } from '@mui/material';
 import { api } from '../services/api';
@@ -41,7 +42,7 @@ export default function Orders() {
     setLoading(true);
     try {
       const my = await api.get('/restaurants/my').catch(() => ({ data: [] }));
-      setRestaurants(my.data || []);
+      setRestaurants(records(my.data));
       const p = new URLSearchParams();
       if (filter !== 'all') p.set('status', filter);
       if (payment !== 'all') p.set('payment', payment);
@@ -64,7 +65,7 @@ export default function Orders() {
       }
       const qs = p.toString();
       const { data } = await api.get('/orders' + (qs ? `?${qs}` : ''));
-      setOrders(data);
+      setOrders(records(data));
     } catch (e: any) {
       fail(e, 'Failed to load orders');
     } finally {
@@ -126,42 +127,42 @@ export default function Orders() {
     <Box>
       <PageHeader
         title="Order Management"
-        sub="Accept • Prepare • READY • Verify pickup (QR / order code). Backend enforces state machine & ownership."
+        sub="Manage orders and verify pickup with a QR code or order number."
       />
-      <Tabs value={filter} onChange={(_, v) => setFilter(v)} sx={{ mb: 2 }} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+      <Tabs value={filter} onChange={(_, v) => setFilter(v)} sx={{ mb: 2, '& .MuiTab-root.Mui-selected': { color: 'text.primary', fontWeight: 700 } }} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
         {FILTERS.map((f) => (
           <Tab key={f} label={f === 'all' ? 'All' : f} value={f} />
         ))}
       </Tabs>
-      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
+      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))', md: '1.6fr repeat(4, minmax(0, 1fr))' }, mb: 2 }}>
         <TextField
           size="small"
           placeholder="Search order # (e.g. FD-1024)…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          sx={{ minWidth: 200, flexGrow: { xs: 1, sm: 0 } }}
+          sx={{ minWidth: 0, gridColumn: { xs: '1 / -1', md: 'auto' } }}
           aria-label="Search orders"
         />
-        <FormControl size="small" sx={{ minWidth: 150 }}>
+        <FormControl size="small">
           <InputLabel>Restaurant</InputLabel>
           <Select value={restId} label="Restaurant" onChange={(e) => setRestId(e.target.value)}>
-            <MenuItem value="all">All restaurants</MenuItem>
-            {restaurants.map((r: any) => <MenuItem key={r._id} value={r._id}>{r.name}</MenuItem>)}
+            <MenuItem value="all">All</MenuItem>
+            {restaurants.map((r: any) => <MenuItem key={r._id} value={r._id}>{r.name || 'Unnamed restaurant'}</MenuItem>)}
           </Select>
         </FormControl>
-        <FormControl size="small" sx={{ minWidth: 130 }}>
+        <FormControl size="small">
           <InputLabel>Payment</InputLabel>
           <Select value={payment} label="Payment" onChange={(e) => setPayment(e.target.value)}>
             {PAYMENTS.map((p) => <MenuItem key={p} value={p}>{p === 'all' ? 'Any payment' : p}</MenuItem>)}
           </Select>
         </FormControl>
-        <FormControl size="small" sx={{ minWidth: 130 }}>
+        <FormControl size="small">
           <InputLabel>Date</InputLabel>
           <Select value={dateKey} label="Date" onChange={(e) => setDateKey(e.target.value)}>
             {DATES.map((d) => <MenuItem key={d.key} value={d.key}>{d.label}</MenuItem>)}
           </Select>
         </FormControl>
-        <FormControl size="small" sx={{ minWidth: 140 }}>
+        <FormControl size="small">
           <InputLabel>Sort</InputLabel>
           <Select value={sort} label="Sort" onChange={(e) => setSort(e.target.value)}>
             {SORTS.map((s) => <MenuItem key={s.key} value={s.key}>{s.label}</MenuItem>)}

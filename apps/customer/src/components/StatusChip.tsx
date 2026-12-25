@@ -12,7 +12,7 @@ interface Props {
 export function StatusChip({ status, kind, compact = true }: Props) {
   const theme = useTheme();
   const { mode } = useAppThemeMode();
-  const k = kind || orderStatusKind(status);
+  const k = kind || orderStatusKind(status || '');
   const p = palette[mode];
   const bg: Record<StatusKind, string> = {
     success: p.successSoft,
@@ -29,8 +29,8 @@ export function StatusChip({ status, kind, compact = true }: Props) {
     muted: p.muted,
   };
   return (
-    <PaperChip compact={compact} style={{ backgroundColor: bg[k] }} textStyle={{ color: fg[k], fontSize: 11, fontWeight: '700' }}>
-      {status}
+    <PaperChip compact={compact} style={{ backgroundColor: bg[k] }} textStyle={{ color: theme.dark ? fg[k] : ({ warning: '#804000', success: '#11613B', error: '#A32929', info: '#1948A4', muted: '#515965' })[k], fontSize: 12, fontWeight: '700' }}>
+      {(status || 'Unknown').replace(/_/g, ' ').toLowerCase().replace(/(^|• )\w/g, c => c.toUpperCase())}
     </PaperChip>
   );
 }

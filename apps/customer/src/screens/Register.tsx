@@ -8,8 +8,8 @@ import { AppText } from '../components/AppText';
 import { AppButton } from '../components/AppButton';
 import { AppTextField } from '../components/AppTextField';
 
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
-const TERMS_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const PRIVACY_POLICY_URL = 'https://simplecart.me/privacy-policy';
+const TERMS_URL = 'https://simplecart.me/terms-and-conditions';
 
 export default function Register({ navigation }: any) {
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
@@ -37,8 +37,9 @@ export default function Register({ navigation }: any) {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center' }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-          <AppText variant="title">Create Account</AppText>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', paddingVertical: 20 }}>
+          <AppText variant="captionBold" tone="primary" style={{ letterSpacing: 1.4, marginBottom: 6 }}>EASYCART  /  CUSTOMER</AppText>
+          <AppText variant="display">Create an account</AppText>
           <AppText variant="body" tone="muted" style={{ marginBottom: 16 }}>
             Order before you arrive.
           </AppText>

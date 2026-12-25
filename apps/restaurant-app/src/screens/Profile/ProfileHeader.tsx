@@ -1,5 +1,5 @@
 import { View, Image } from 'react-native';
-import { Avatar, useTheme } from 'react-native-paper';
+import { Avatar, Switch, useTheme } from 'react-native-paper';
 import { AppText } from '../../components/AppText';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
@@ -24,17 +24,13 @@ export function ProfileHeader({ name, email, mode, toggle, onLogout }: Props) {
   return (
     <AppCard outlined padded>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-        <Avatar.Image
-          size={64}
-          source={{ uri: 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=random' }}
-          style={{ borderRadius: 32 }}
-        />
-        <View>
+        <Avatar.Text size={56} label={initials || "R"} color={theme.colors.onPrimaryContainer} style={{ backgroundColor: theme.colors.primaryContainer }} />
+        <View style={{ flex: 1 }}>
           <AppText variant="title" style={{ marginBottom: 2 }}>
             {name || 'Restaurant Owner'}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {email || 'No email'}
+            {email || 'Email not provided'}
           </AppText>
         </View>
       </View>
@@ -43,7 +39,7 @@ export function ProfileHeader({ name, email, mode, toggle, onLogout }: Props) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <AppText variant="body">Dark mode</AppText>
         </View>
-        <AppButton title={mode === 'dark' ? 'Light' : 'Dark'} variant="outline" compact onPress={toggle} />
+        <Switch accessibilityLabel="Dark mode" value={mode === 'dark'} onValueChange={toggle} />
         <AppButton title="Logout" variant="text" compact onPress={onLogout} />
       </View>
     </AppCard>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ErrorBox } from '../components/ErrorBox';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Chip, Searchbar, useTheme } from 'react-native-paper';
 import { api } from '../services/api';
@@ -14,38 +15,48 @@ const FILTERS = ['all', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'PICKED_UP', '
 export default function Orders() {
   const theme = useTheme();
   const { show } = useSnackbar();
+  const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
   const [restaurants, setRestaurants] = useState<any[]>([]);
   const [filter, setFilter] = useState('all');
   const [restId, setRestId] = useState('all');
   const [query, setQuery] = useState('');
+  const filtered = filter !== 'all' || restId !== 'all' || !!query.trim();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [scanTarget, setScanTarget] = useState<any | null>(null);
 
+  const request = useRef(0);
+  useEffect(() => {
+    api.get('/restaurants/my').then(({ data }) => {
+      if (Array.isArray(data)) setRestaurants(data.filter(r => r?._id));
+    }).catch(() => show('Outlet filters unavailable'));
+  }, [show]);
   const load = useCallback(async () => {
+    const id = ++request.current;
     try {
-      const my = await api.get('/restaurants/my').catch(() => ({ data: [] }));
-      setRestaurants(my.data || []);
       const p = new URLSearchParams();
       if (filter !== 'all') p.set('status', filter);
       if (restId !== 'all') p.set('restaurantId', restId);
       if (query.trim()) p.set('search', query.trim());
       const qs = p.toString();
       const { data } = await api.get('/orders' + (qs ? `?${qs}` : ''));
-      setOrders(data);
+      if (id !== request.current) return;
+      if (!Array.isArray(data)) throw new Error();
+      setOrders(data.filter(o => o?._id));
+      setFailed(false);
     } catch (e: any) {
-      show(e.response?.data?.message || 'Failed to load orders');
+      if (id === request.current) setFailed(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === request.current) { setLoading(false); setRefreshing(false); }
     }
   }, [filter, restId, query, show]);
 
   useEffect(() => {
+    setLoading(true);
     const t = setTimeout(load, query ? 400 : 0);
-    return () => clearTimeout(t);
+    return () => { request.current++; clearTimeout(t); };
   }, [load]);
 
   const update = async (id: string, status: string) => {
@@ -96,7 +107,7 @@ export default function Orders() {
     <Screen scroll={false} topPad={8}>
       <AppText variant="title" style={{ marginBottom: 4 }}>Orders</AppText>
       <Searchbar
-        placeholder="Search order # (FD-xxxx)"
+        placeholder="Search by order number"
         value={query}
         onChangeText={setQuery}
         style={{ marginBottom: 8, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.outline }}
@@ -105,7 +116,7 @@ export default function Orders() {
         <View style={{ flexDirection: 'row', gap: 6, paddingRight: 16 }}>
           {FILTERS.map((f) => (
             <Chip key={f} selected={filter === f} onPress={() => setFilter(f)} compact>
-              {f === 'all' ? 'All' : f}
+              {f === 'all' ? 'All orders' : f[0] + f.slice(1).toLowerCase().replace('_', ' ')}
             </Chip>
           ))}
         </View>
@@ -121,7 +132,7 @@ export default function Orders() {
         </ScrollView>
       )}
       <AppText variant="caption" tone="muted" style={{ marginBottom: 8 }}>
-        {orders.length} order{orders.length === 1 ? '' : 's'}
+        {loading ? 'Checking orders…' : failed ? 'Results unavailable' : orders.length + (orders.length === 1 ? ' order' : ' orders')}
       </AppText>
       {loading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
@@ -132,10 +143,11 @@ export default function Orders() {
           style={{ flex: 1 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
         >
-          {orders.map((o) => (
+          {failed && <ErrorBox message="Couldn’t load orders" onRetry={load} />}
+          {!failed && orders.map((o) => (
             <OrderCard key={o._id} order={o} onStatus={update} onPickup={pickup} onCancel={cancel} onScanRequest={setScanTarget} cancellingId={cancellingId} showRestaurant />
           ))}
-          {orders.length === 0 && <EmptyState icon="receipt-text-outline" message="No orders for this filter" />}
+          {!failed && orders.length === 0 && <EmptyState icon="receipt-text-outline" message={filtered ? "No matching orders" : "No orders yet"} hint={filtered ? "Try another status, outlet or order number." : "New orders will appear here."} />}
           <View style={{ height: 24 }} />
         </ScrollView>
       )}

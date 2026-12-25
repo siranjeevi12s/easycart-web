@@ -1,6 +1,7 @@
 /** Text input primitive: Paper outlined field with label + error support. */
 import { useState } from 'react';
-import { TextInput as PaperInput } from 'react-native-paper';
+import { View } from 'react-native';
+import { HelperText, TextInput as PaperInput, useTheme } from 'react-native-paper';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 interface Props {
@@ -36,23 +37,31 @@ export function AppTextField({
   secureToggle = false,
 }: Props) {
   const [hidden, setHidden] = useState(secure);
+  const theme = useTheme();
   return (
+    <View style={[{ marginBottom: 14 }, style]}>
     <PaperInput
       label={label}
-      value={value}
+      value={value == null ? '' : String(value)}
+      autoCorrect={!secure && keyboardType === 'default'}
+      activeOutlineColor={theme.dark ? '#FFD65A' : '#815100'}
+      outlineColor={theme.dark ? '#626B75' : '#B8C1CA'}
+      outlineStyle={{ borderRadius: 12 }}
       onChangeText={onChangeText}
       placeholder={placeholder}
       secureTextEntry={secureToggle ? hidden : secure}
       keyboardType={keyboardType}
-      autoCapitalize={autoCapitalize}
+      autoCapitalize={secure || keyboardType === 'email-address' ? 'none' : autoCapitalize}
       multiline={multiline}
       numberOfLines={lines}
       error={!!error}
       disabled={disabled}
       mode="outlined"
-      style={[{ marginBottom: 12 }, style]}
+      style={{ backgroundColor: theme.colors.surface }}
       accessibilityLabel={label}
       right={secureToggle ? <PaperInput.Icon icon={hidden ? 'eye' : 'eye-off'} onPress={() => setHidden((h) => !h)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'} /> : undefined}
     />
+    {!!error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}
+    </View>
   );
 }

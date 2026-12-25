@@ -1,3 +1,4 @@
+import { StatusBar } from 'react-native';
 import { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -40,17 +41,25 @@ function Tabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.primary,
+        tabBarActiveTintColor: theme.colors.onSurface,
+        tabBarHideOnKeyboard: true,
+        tabBarLabelPosition: 'below-icon',
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
         tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outline },
-        tabBarIcon: ({ color, size }) => <Icon source={TAB_ICONS[route.name] || 'circle'} size={size} color={color} />,
+        tabBarIcon: ({ color, focused }) => (
+          <View style={{ width: 44, height: 28, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: focused ? theme.colors.primary : 'transparent' }}>
+            <Icon source={TAB_ICONS[route.name] || 'circle'} size={21} color={focused ? theme.colors.onPrimary : color} />
+          </View>
+        ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ tabBarLabel: "Home" }} />
       <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Menu" component={MenuScreen} />
-      <Tab.Screen name="Payments" component={PaymentsScreen} />
-      <Tab.Screen name="Promote" component={PromoteScreen} />
+      <Tab.Screen name="Payments" component={PaymentsScreen} options={{ tabBarLabel: "Payouts" }} />
+      <Tab.Screen name="Promote" component={PromoteScreen} options={{ tabBarLabel: "Ads" }} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -71,8 +80,7 @@ function InnerApp() {
           setUser(JSON.parse(u));
         } catch {}
       }
-      setLoading(false);
-    })();
+    })().catch(() => setUser(null)).finally(() => setLoading(false));
   }, []);
 
   // Refresh token died (rotated elsewhere / revoked) → drop to login
@@ -87,6 +95,7 @@ function InnerApp() {
 
   return (
     <AuthContext.Provider value={{ user, setUser }}>
+      <StatusBar barStyle={navTheme.dark ? "light-content" : "dark-content"} />
       <NavigationContainer theme={navTheme}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {!user ? (
@@ -98,7 +107,7 @@ function InnerApp() {
             <>
               <Stack.Screen name="Main" component={Tabs} />
               <Stack.Screen name="PromoPay" component={PromoPayScreen} options={{ headerShown: true, title: 'Secure Payment' }} />
-              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: true, title: "Privacy policy" }} />
             </>
           )}
         </Stack.Navigator>

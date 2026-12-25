@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { View, FlatList } from 'react-native';
+import { Alert, View, FlatList } from 'react-native';
 import { Divider } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CartContext } from '../context/AppContext';
@@ -38,7 +38,7 @@ export default function Cart({ navigation }: any) {
   return (
     <Screen>
       <AppText variant="title" style={{ marginBottom: 12 }}>
-        Your Cart
+        Your cart
       </AppText>
       <FlatList
         data={cart.items}
@@ -68,9 +68,9 @@ export default function Cart({ navigation }: any) {
         <SummaryRow label="Subtotal" value={`₹${subtotal}`} />
         <SummaryRow label="Tax (2%)" value={`₹${tax}`} />
         <Divider style={{ marginVertical: 8 }} />
-        <SummaryRow label="Total (backend authoritative)" value={`₹${total}`} bold accent />
-        <AppButton title="Proceed to Payment →" onPress={() => navigation.navigate('Checkout')} style={{ marginTop: 12 }} />
-        <AppButton title="Clear Cart" variant="text" onPress={clearCart} style={{ marginTop: 4 }} />
+        <SummaryRow label="Estimated total" value={`₹${total}`} bold accent />
+        <AppText tone="muted" style={{ marginTop: 12 }}>Demo cart only. You can change quantities, but orders and payments are paused.</AppText>
+        <AppButton title="Clear cart" variant="text" onPress={() => Alert.alert('Clear your cart?', 'This removes all selected dishes.', [{ text: 'Keep items', style: 'cancel' }, { text: 'Clear cart', style: 'destructive', onPress: clearCart }])} style={{ marginTop: 4 }} />
       </AppCard>
     </Screen>
   );

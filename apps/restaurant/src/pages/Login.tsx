@@ -5,11 +5,10 @@ import { api, saveSession } from '../services/api';
 import AuthCard from '../components/AuthCard';
 import { brand } from '../theme/tokens';
 
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
 
 export default function Login() {
-  const [email, setEmail] = useState('restaurant@test.com');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
@@ -54,7 +53,7 @@ export default function Login() {
 
   const submitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (otp.trim().length < 4) { setErr('Enter the 6-digit code'); return; }
+    if (otp.trim().length !== 6) { setErr('Enter the 6-digit code'); return; }
     setErr(''); setBusy(true);
     try {
       const { data } = await api.post('/auth/restaurant/login-verify', { email, otp: otp.trim() });
@@ -92,11 +91,11 @@ export default function Login() {
         <TextField label="6-digit code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
           fullWidth required autoFocus inputMode="numeric" autoComplete="one-time-code"
           sx={{ '& input': { letterSpacing: 8, textAlign: 'center', fontSize: 22, fontWeight: 700 } }} placeholder="••••••" />
-        <Button type="submit" variant="contained" size="large" disabled={busy || otp.length < 4}
+        <Button type="submit" variant="contained" size="large" disabled={busy || otp.length !== 6}
           sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 48 }}>
           {busy ? 'Verifying…' : 'Verify & Login'}
         </Button>
-        <Box display="flex" justifyContent="space-between" alignItems="center">
+        <Box display="flex" flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center">
           <Button onClick={() => { setStep(1); setOtp(''); setErr(''); }} disabled={busy}>← Back</Button>
           <Button onClick={resend} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}</Button>
         </Box>
@@ -113,14 +112,10 @@ export default function Login() {
       <Button type="submit" variant="contained" size="large" disabled={busy} sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 48 }}>
         {busy ? 'Checking…' : 'Continue → Send code'}
       </Button>
-      <Typography variant="body2" textAlign="center">No account? <MuiLink component={RouterLink} to="/register">Register Restaurant</MuiLink></Typography>
-      <Box sx={{ mt: 2, display: 'flex', justifyContent: 'center', gap: 2 }}>
-        <Box sx={{ color: 'text.secondary', fontSize: '0.75rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-          <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">Privacy Policy</a>
-        </Box>
-        <Box sx={{ color: 'text.secondary', fontSize: '0.75rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-          <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
-        </Box>
+      <Typography variant="body2" textAlign="center">No account? <MuiLink color="inherit" underline="always" component={RouterLink} to="/register">Register Restaurant</MuiLink></Typography>
+      <Box sx={{ px: 2, py: 2, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 2, rowGap: 1, fontSize: '0.8125rem', color: 'text.secondary' }}>
+        <a style={{ color: 'inherit' }} href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+        <a style={{ color: 'inherit' }} href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>
       </Box>
     </AuthCard>
   );

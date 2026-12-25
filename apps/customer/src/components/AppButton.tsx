@@ -45,10 +45,13 @@ export function AppButton({
       disabled={disabled || loading}
       icon={icon}
       compact={compact}
-      contentStyle={{ minHeight: compact ? 36 : 48 }}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      labelStyle={{ fontWeight: '700', fontSize: compact ? 13 : 15, letterSpacing: 0 }}
+      textColor={variant === 'text' || variant === 'outline' ? theme.colors.onSurface : destructive ? theme.colors.onError : undefined}
+      contentStyle={{ minHeight: compact ? 44 : 50 }}
       style={[
         { borderRadius: 14 },
-        destructive && { backgroundColor: theme.colors.error },
+        destructive && !disabled && !loading && { backgroundColor: theme.colors.error },
         style,
       ]}
       accessibilityLabel={accessibilityLabel || title}

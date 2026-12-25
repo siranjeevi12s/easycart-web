@@ -16,7 +16,7 @@ import { RestaurantList } from './RestaurantList';
 import { ProfileSection } from './ProfileSection';
 
 const EMPTY_FORM = { name: '', description: '', address: '', phone: '', image: '' };
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const PRIVACY_POLICY_URL = 'https://restaurent.simplecart.me/privacy-policy';
 
 export default function Profile({ navigation }: any) {
   const { user, setUser } = useContext(AuthContext);
@@ -124,7 +124,7 @@ export default function Profile({ navigation }: any) {
         style={{ marginHorizontal: 16, marginBottom: 12, alignSelf: 'flex-start' }}
       />
 
-      <ProfileSection title="Create your restaurant" subtitle="Set up your restaurant profile to start receiving orders.">
+      <ProfileSection title="Create your restaurant" subtitle="Add the name and pickup address customers will see.">
         <ProfileForm
           form={form}
           setForm={setForm}

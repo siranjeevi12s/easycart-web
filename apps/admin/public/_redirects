@@ -1,3 +1,5 @@
 # Manual deploys (drag-drop) ignore netlify.toml, so these rules ship inside dist.
-/api/*  https://easycart-web-production.up.railway.app/api/:splat  200!
+/api/*  https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net/api/:splat  200!
+/privacy-policy  /privacy-policy.html  200!
+/terms-and-conditions  /terms-and-conditions.html  200!
 /*  /index.html  200

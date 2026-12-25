@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5174,
     proxy: {
       '/api': {
-        target: 'https://easycart-web-production.up.railway.app',
+        target: 'https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net',
         changeOrigin: true,
       },
     },

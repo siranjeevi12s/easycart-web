@@ -163,7 +163,6 @@ export default function Profile({ navigation }: any) {
     const { favs } = await toggleFavDish(cur);
     setFavDishes(favs);
   };
-  const comingSoon = (t: string) => { setMenuOpen(false); setTimeout(() => Alert.alert(t, 'Coming soon!'), 200); };
   const goOrders = () => { setMenuOpen(false); (navigation as any).navigate('Orders'); };
   const openAddrList = () => {
     setMenuOpen(false);
@@ -207,17 +206,17 @@ export default function Profile({ navigation }: any) {
               <Menu.Item leadingIcon="receipt" onPress={goOrders} title="My Orders" />
               <Menu.Item leadingIcon="map-marker" onPress={openAddrList} title={`Saved Addresses (${addresses.length})`} />
               <Divider />
-              <Menu.Item leadingIcon="credit-card" onPress={() => comingSoon('Payment Methods')} title="Payment Methods" />
+
               <Menu.Item leadingIcon="shield-lock" onPress={() => { setMenuOpen(false); (navigation as any).navigate('PrivacyPolicy'); }} title="Privacy Policy" />
-              <Menu.Item leadingIcon="file-document" onPress={() => comingSoon('Terms')} title="Terms & Conditions" />
+
             </Menu>
           </View>
         </AppCard>
 
         <AppCard outlined>
-          <AppText variant="bodyBold">Pre-order & quick pickup</AppText>
+          <AppText variant="bodyBold">Saved dishes and account settings</AppText>
           <AppText variant="caption" tone="muted" style={{ marginTop: 2 }}>
-            Order before you arrive • Pick up without waiting
+            Manage your favourites and preferences
           </AppText>
         </AppCard>
 
@@ -286,7 +285,7 @@ export default function Profile({ navigation }: any) {
             description="FAQs & guides"
             left={(props) => <List.Icon {...props} icon="help-circle" />}
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => comingSoon('Help Center')}
+
           />
           <Divider />
           <List.Item
@@ -294,11 +293,11 @@ export default function Profile({ navigation }: any) {
             description="Chat with us"
             left={(props) => <List.Icon {...props} icon="chat" />}
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => comingSoon('Contact Support')}
+
           />
         </AppCard>
 
-        <AppButton title="Logout" variant="outline" onPress={logout} style={{ marginTop: 16, borderColor: theme.colors.error }} />
+        <AppButton title="Sign out" variant="outline" onPress={logout} style={{ marginTop: 16, borderColor: theme.colors.error }} />
         <AppText variant="caption" tone="muted" style={{ textAlign: 'center', marginTop: 10 }}>
           EasyCart v1.0.0
         </AppText>

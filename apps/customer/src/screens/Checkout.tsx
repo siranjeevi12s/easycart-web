@@ -124,7 +124,7 @@ export default function Checkout({ navigation }: any) {
     return (
       <Screen>
         <EmptyState icon="cart-off" message="Nothing to check out" hint="Your cart is empty" />
-        <AppButton title="Browse Restaurants" onPress={() => navigation.navigate('Home')} />
+        <AppButton title="Browse Restaurants" onPress={() => navigation.navigate('Main', { screen: 'Home' })} />
       </Screen>
     );
 
@@ -173,7 +173,7 @@ export default function Checkout({ navigation }: any) {
             />
           ))}
         </AppCard>
-        <AppButton title={loading ? 'Processing…' : `Pay ₹${total}`} onPress={pay} loading={loading} style={{ marginTop: 8 }} />
+        <AppText tone="muted">Checkout is paused. No payment will be taken.</AppText>
         <AppText variant="caption" tone="muted" style={{ marginTop: 8, textAlign: 'center' }}>
           UPI • Cards • Netbanking — stays inside the app
         </AppText>

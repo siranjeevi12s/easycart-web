@@ -1,5 +1,6 @@
 import axios from 'axios';
-export const api = axios.create({ baseURL: '/api' });
+const baseURL = import.meta.env.PROD ? 'https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net/api' : '/api';
+export const api = axios.create({ baseURL, timeout: 120000 });
 
 // ---- session helpers (access + rotating refresh tokens) ----
 export const getAccessToken = () => localStorage.getItem('token');
@@ -23,7 +24,7 @@ async function refreshAccessToken(): Promise<string | null> {
       try {
         const rt = getRefreshToken();
         if (!rt) return null;
-        const { data } = await axios.post('/api/auth/refresh-token', { refreshToken: rt }, { timeout: 15000 });
+        const { data } = await axios.post(baseURL + '/auth/refresh-token', { refreshToken: rt }, { timeout: 120000 });
         if (!data?.token) return null;
         saveSession(data.token, data.refreshToken);
         return data.token as string;

@@ -21,18 +21,18 @@ export function AppText({ variant = 'body', tone = 'text', children, style, ...r
   const colors: Record<Tone, string> = {
     text: theme.colors.onBackground,
     muted: theme.colors.onSurfaceVariant,
-    faint: '#9CA3AF',
-    primary: theme.colors.primary,
-    success: '#218653',
-    warning: '#B45309',
+    faint: theme.colors.onSurfaceVariant,
+    primary: theme.dark ? '#FFD65A' : '#805000',
+    success: theme.dark ? '#78E2AC' : '#116943',
+    warning: theme.dark ? '#FFD082' : '#914400',
     error: theme.colors.error,
-    info: '#1D4ED8',
+    info: theme.dark ? '#A2C7FF' : '#1852AC',
     onPrimary: theme.colors.onPrimary,
-    star: palette[mode].star,
+    star: theme.dark ? palette[mode].star : '#996000',
   };
   return (
-    <RNText style={[{ ...type[variant] } as TextStyle, { color: colors[tone] }, style]} {...rest}>
-      {children}
+    <RNText accessibilityRole={['title', 'display', 'heading'].includes(variant) ? 'header' : undefined} style={[{ ...type[variant] } as TextStyle, { color: colors[tone] }, style]} {...rest}>
+      {typeof children === 'number' && !Number.isFinite(children) ? '—' : children}
     </RNText>
   );
 }
