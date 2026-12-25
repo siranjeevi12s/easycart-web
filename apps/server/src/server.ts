@@ -17,12 +17,11 @@ const start = async () => {
       await response.body?.cancel();
     }).catch(() => console.warn('Razorpay live orders check unavailable'));
   }
-  const server = http.createServer(app);
+  const server = http.createServer({ headersTimeout: 15000, requestTimeout: 60000, maxHeaderSize: 16384 }, app);
   initSocket(server);
   server.listen(env.PORT, '0.0.0.0', () => {
     console.log(`✅ Server running on http://localhost:${env.PORT}`);
     console.log(`   Health: http://localhost:${env.PORT}/health`);
-    console.log(`   DB: ${env.MONGODB_URI.includes('mongodb+srv') ? 'Atlas' : 'localhost'} -> ${env.MONGODB_URI.split('@')[1]?.split('/')[0] || 'local'}`);
   });
   // Promo scheduler: activate due campaigns + expire finished ones (every 5 min)
   const sweep = () =>
@@ -42,7 +41,7 @@ const start = async () => {
 };
 
 start().catch((e) => {
-  console.error('Failed to start:', e);
+  console.error('Server startup failed');
   process.exit(1);
 });
 

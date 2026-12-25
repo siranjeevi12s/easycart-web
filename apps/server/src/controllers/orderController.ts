@@ -1,3 +1,4 @@
+import { merchantId } from '../services/liveCheckout';
 import { Response } from 'express';
 import mongoose from 'mongoose';
 import { AuthRequest, OrderStatus } from '../types';
@@ -26,6 +27,8 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
   if (normalized.some((i: any) => !isValidId(i.restaurantId)))
     return res.status(400).json({ message: 'Invalid restaurantId' });
   for (const it of normalized) if (!isValidId(it.menuItemId)) return res.status(400).json({ message: 'Invalid menuItemId' });
+  if (normalized.some((i: any) => i.restaurantId !== merchantId) || (paymentMethod && paymentMethod !== 'RAZORPAY'))
+    return res.status(403).json({ message: 'Checkout is restricted to the approved restaurant and Razorpay.' });
   const { batchId, orders } = await orderService.createBatch(req.user!.id, normalized, paymentMethod);
   res.status(201).json({ batchId, orders });
 };

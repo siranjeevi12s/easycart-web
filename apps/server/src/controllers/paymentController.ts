@@ -1,3 +1,4 @@
+import { merchantId, matchesCapture } from '../services/liveCheckout';
 import { Response } from 'express';
 import { AuthRequest } from '../types';
 import { env } from '../config/env';
@@ -152,6 +153,7 @@ export const createPaymentIntent = async (req: AuthRequest, res: Response) => {
   }
   for (const o of orders) {
     if (o.customerId.toString() !== req.user!.id) return res.status(403).json({ message: 'Forbidden' });
+    if (orders.length !== 1 || String(o.restaurantId) !== merchantId) return res.status(403).json({ message: 'Restaurant unavailable' });
     if (o.paymentStatus === 'PAID') return res.status(400).json({ message: `Order ${o.orderNumber} already paid — start a new checkout`, code: 'ALREADY_PAID' });
     if (!canTransition(o.orderStatus as any, 'PAID'))
       return res.status(400).json({ message: `Cannot pay order ${o.orderNumber} in ${o.orderStatus} state` });
@@ -206,7 +208,7 @@ async function createRazorpayBatchIntent(
     : null;
   if (sharedRzp) {
     const existing = await Payment.findOne({ razorpayOrderId: sharedRzp });
-    if (existing && existing.status === 'CREATED') {
+    if (existing?.mode === 'live' && existing.status === 'CREATED' && existing.amount === batch.combined) {
       return res.json({
         razorpayOrderId: existing.razorpayOrderId,
         amount: toPaise(batch.combined),
@@ -316,11 +318,16 @@ export const checkoutPage = async (req: any, res: Response) => {
   // Multi-seller batch: show combined label across sibling orders
   const siblingIds: string[] = (payment.orderIds && payment.orderIds.length ? payment.orderIds : [payment.orderId]).map((x: any) => x.toString());
   const batchOrders = siblingIds.length > 1 ? await Order.find({ _id: { $in: siblingIds } }) : [order];
+  if (payment.mode !== 'live' || payment.status !== 'CREATED' || siblingIds.length !== 1 ||
+      String(order.restaurantId) !== merchantId || order.razorpayOrderId !== rzpOrderId ||
+      order.orderStatus !== 'PENDING_PAYMENT' || order.totalAmount !== payment.amount)
+    return res.status(403).send('Checkout unavailable.');
   const batchTotal = batchOrders.reduce((s, o: any) => s + (o.totalAmount || 0), 0);
   const orderLabel = batchOrders.length > 1 ? `${batchOrders.length} orders (${batchOrders.map((o: any) => o.orderNumber).join(', ')})` : order.orderNumber;
   const restaurant = await Restaurant.findById(order.restaurantId);
   const customer = await User.findById(order.customerId).select('name email phone');
   const html = renderCheckoutPage({
+    nonce: res.locals.nonce,
     keyId: env.RAZORPAY_KEY_ID,
     razorpayOrderId: payment.razorpayOrderId || '',
     amountPaise: toPaise(batchTotal || order.totalAmount),
@@ -391,18 +398,14 @@ async function verifyRazorpayPayment(req: AuthRequest, res: Response, orders: an
   // Tamper protection: gateway captured total must equal the batch total
   const expectedPaise = toPaise(pending.reduce((s, o) => s + o.totalAmount, 0));
   const fetched = await paymentService.fetchPayment(razorpay_payment_id);
-  if (fetched) {
-    if (fetched.amount !== expectedPaise) {
-      for (const o of pending) await markOrderFailed(o, `Amount mismatch: gateway ${fetched.amount} paise vs batch ${expectedPaise} paise`, fetched);
-      return res.status(400).json({ message: 'Payment amount mismatch — flagged for review, contact support' });
-    }
-    if (!['captured', 'authorized'].includes(fetched.status)) {
-      for (const o of pending) await markOrderFailed(o, `Gateway status not capturable: ${fetched.status}`, fetched);
-      return res.status(400).json({ message: `Payment not completed at gateway (${fetched.status})` });
-    }
-  }
-
   const payment = await Payment.findOne({ razorpayOrderId: razorpay_order_id });
+  if (!payment || payment.mode !== 'live' || pending.length !== 1 ||
+      String(pending[0].restaurantId) !== merchantId || String(payment.orderId) !== String(pending[0]._id) ||
+      pending[0].razorpayOrderId !== razorpay_order_id || toPaise(payment.amount) !== expectedPaise)
+    return res.status(409).json({ message: 'Payment does not match this order.' });
+  if (!matchesCapture(fetched, razorpay_order_id, razorpay_payment_id, expectedPaise))
+    return res.status(409).json({ message: 'Capture is unconfirmed. Check your order before retrying.' });
+
   const splitAccounts = new Set(
     ((payment?.rawPayload as any)?.transfers || []).map((t: any) => `${t.account}:${t.orderId}`)
   );
@@ -628,34 +631,22 @@ export const paymentReturn = async (req: any, res: Response) => {
 };
 
 export const webhook = async (req: any, res: Response) => {
-  // Razorpay signs the RAW body. app.ts mounts express.raw() for this route,
-  // so req.body is a Buffer here; fall back to JSON for safety.
-  const raw: string = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : JSON.stringify(req.body);
+  const isProduction = env.NODE_ENV === 'production';
+  // Authenticate the exact received bytes before interpreting any event.
+  if (!Buffer.isBuffer(req.body)) return res.status(415).json({ message: 'Expected JSON' });
+  const secret = env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret || secret.trim().length < 16 || /dummy|change-me|changeme|placeholder/i.test(secret)) {
+    return res.status(503).json({ message: 'Webhook not configured' });
+  }
+  const signature = req.headers['x-razorpay-signature'];
+  if (typeof signature !== 'string' || !paymentService.verifyWebhookSignature(req.body, signature)) {
+    return res.status(400).json({ message: 'Invalid webhook signature' });
+  }
   let body: any;
   try {
-    body = Buffer.isBuffer(req.body) ? JSON.parse(raw) : req.body;
+    body = JSON.parse(req.body.toString('utf8'));
   } catch {
     return res.status(400).json({ message: 'Invalid JSON' });
-  }
-
-  const secret = env.RAZORPAY_WEBHOOK_SECRET;
-  const signature = req.headers['x-razorpay-signature'] as string;
-  const isProduction = env.NODE_ENV === 'production';
-  const secretWeak =
-    !secret || secret.trim().length < 16 || /dummy|change-me|changeme|placeholder/i.test(secret);
-  if (secretWeak) {
-    // NEVER accept unverified webhooks in production: without a real secret the
-    // amount/status in req.body is fully attacker-controlled and could mark
-    // orders PAID without payment. env.ts fail-fast should prevent boot, but
-    // refuse here too in case the process started before the guard existed.
-    if (isProduction) {
-      console.error('[webhook] RAZORPAY_WEBHOOK_SECRET missing/weak in production — refusing unverified webhook');
-      return res.status(500).json({ message: 'Webhook not configured' });
-    }
-    console.warn('[webhook] no RAZORPAY_WEBHOOK_SECRET configured — accepting unverified (dev only)');
-  } else if (!signature || !paymentService.verifyWebhookSignature(raw, signature)) {
-    console.warn('[webhook] invalid signature — rejected');
-    return res.status(400).json({ message: 'Invalid webhook signature' });
   }
 
   try {
@@ -682,22 +673,13 @@ export const webhook = async (req: any, res: Response) => {
         // in the JSON; only the gateway fetch is authoritative.
         const authoritative = await paymentService.fetchPayment(rzpPaymentId).catch(() => null);
         if (isProduction && hasRealKeys()) {
-          // In production with real keys there is always an authoritative
-          // record. Without it we cannot trust this callback — skip marking
-          // PAID (the client verify path re-fetches and will confirm legit
-          // payments). Acknowledge receipt so Razorpay stops retrying forgeries.
-          const orderMatches = authoritative && (!authoritative.order_id || authoritative.order_id === rzpOrderId);
-          if (!authoritative || !orderMatches) {
-            console.warn(`[webhook] no authoritative gateway record for ${rzpPaymentId} — ignoring`);
+          if (!payment || payment.mode !== 'live' || String(payment.restaurantId) !== merchantId)
             return res.json({ received: true, verified: false });
-          }
-          if (!['captured', 'authorized'].includes(authoritative.status)) {
-            console.warn(`[webhook] gateway status not capturable for ${rzpPaymentId}: ${authoritative.status}`);
-            for (const order of siblings) {
-              await markOrderFailed(order, `Gateway status not capturable: ${authoritative.status}`, authoritative);
-            }
-            return res.json({ received: true, verified: true });
-          }
+          if (!siblings.length) return res.json({ received: true });
+          if (siblings.length !== 1 || String(siblings[0]._id) !== String(payment.orderId)
+              || siblings[0].razorpayOrderId !== rzpOrderId || String(siblings[0].restaurantId) !== merchantId
+              || toPaise(payment.amount) !== expected || !matchesCapture(authoritative, rzpOrderId, rzpPaymentId, expected))
+            return res.status(503).json({ message: 'Capture not confirmed' });
         }
         const effectiveAmount = authoritative?.amount ?? paymentEntity?.amount;
         for (const order of siblings) {
@@ -797,7 +779,7 @@ export const webhook = async (req: any, res: Response) => {
       }
     }
   } catch (e) {
-    console.error('[webhook] handler error:', e);
+    console.error('[webhook] processing error');
   }
   // Always 200 for well-formed posts so Razorpay stops retrying duplicates
   res.json({ received: true });

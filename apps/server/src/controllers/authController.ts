@@ -21,10 +21,11 @@ async function issueAndSend(email: string, purpose: OtpPurpose) {
 
 export const register = async (req: Request, res: Response) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array().map(({ msg }) => ({ msg })) });
   let { name, email, phone, avatarUrl, password, role } = req.body;
   if (role === 'admin') return res.status(403).json({ message: 'Admin registration not allowed' });
-  if (!['customer', 'restaurant'].includes(role)) role = 'customer';
+  if (role === 'restaurant') return res.status(403).json({ message: 'Use restaurant registration with email verification' });
+  role = 'customer';
   email = email.toLowerCase().trim();
   const exists = await User.findOne({ email });
   if (exists) return res.status(409).json({ message: 'Email already registered' });
@@ -39,7 +40,7 @@ export const register = async (req: Request, res: Response) => {
 
 export const login = async (req: Request, res: Response) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array().map(({ msg }) => ({ msg })) });
   const { email, password } = req.body;
   const user = await User.findOne({ email: email.toLowerCase().trim() });
   if (!user || user.isDeleted) return res.status(401).json({ message: 'Invalid credentials' });
@@ -63,7 +64,7 @@ export const login = async (req: Request, res: Response) => {
       message: delivered ? 'Verification code sent to your email' : 'Email delivery disabled in development.',
       expiresAt,
       emailDelivered: delivered,
-      ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
+      ...(process.env.NODE_ENV === 'development' && process.env.SHOW_DEV_OTP === 'true' && !delivered ? { _devOtp: otp } : {}),
     });
   }
 
@@ -78,7 +79,7 @@ export const login = async (req: Request, res: Response) => {
 /** Step 2 of restaurant login: verify OTP → issue tokens. */
 export const verifyRestaurantLogin = async (req: Request, res: Response) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array().map(({ msg }) => ({ msg })) });
   const { email, otp } = req.body;
   const user = await User.findOne({ email: email.toLowerCase().trim() });
   if (!user || user.isDeleted) return res.status(401).json({ message: 'Invalid credentials' });
@@ -87,7 +88,8 @@ export const verifyRestaurantLogin = async (req: Request, res: Response) => {
   try {
     await verifyOtp(user.email, 'restaurant_login', otp);
   } catch (e: any) {
-    return res.status(e.status || 400).json({ message: e.message });
+    if (![400, 429].includes(e.status)) throw e;
+    return res.status(e.status).json({ message: e.message });
   }
   const token = signToken({ id: user._id.toString(), role: user.role });
   const refreshToken = signRefreshToken({ id: user._id.toString(), role: user.role });
@@ -104,7 +106,7 @@ export const verifyRestaurantLogin = async (req: Request, res: Response) => {
  */
 export const requestRestaurantRegisterOtp = async (req: Request, res: Response) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array().map(({ msg }) => ({ msg })) });
   const { name, email, phone } = req.body;
   const normalized = email.toLowerCase().trim();
   const exists = await User.findOne({ email: normalized });
@@ -120,14 +122,14 @@ export const requestRestaurantRegisterOtp = async (req: Request, res: Response) 
     email: normalized,
     expiresAt,
     emailDelivered: delivered,
-    ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
+    ...(process.env.NODE_ENV === 'development' && process.env.SHOW_DEV_OTP === 'true' && !delivered ? { _devOtp: otp } : {}),
   });
 };
 
 /** Step 2 of restaurant registration: verify OTP → create account + tokens. */
 export const verifyRestaurantRegister = async (req: Request, res: Response) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array().map(({ msg }) => ({ msg })) });
   let { name, email, phone, password } = req.body;
   const { otp } = req.body;
   const normalized = email.toLowerCase().trim();
@@ -136,7 +138,8 @@ export const verifyRestaurantRegister = async (req: Request, res: Response) => {
   try {
     await verifyOtp(normalized, 'restaurant_register', otp);
   } catch (e: any) {
-    return res.status(e.status || 400).json({ message: e.message });
+    if (![400, 429].includes(e.status)) throw e;
+    return res.status(e.status).json({ message: e.message });
   }
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await User.create({ name: name.trim(), email: normalized, phone: phone?.trim() || undefined, avatarUrl: '', passwordHash, role: 'restaurant', isVerified: true });
@@ -150,7 +153,7 @@ export const verifyRestaurantRegister = async (req: Request, res: Response) => {
 /** Resend OTP for either restaurant flow (cooldown-guarded). */
 export const resendRestaurantOtp = async (req: Request, res: Response) => {
   const { email, purpose } = req.body;
-  if (!email || !['restaurant_register', 'restaurant_login'].includes(purpose)) {
+  if (typeof email !== 'string' || !email || !['restaurant_register', 'restaurant_login'].includes(purpose)) {
     return res.status(400).json({ message: 'email + purpose (restaurant_register|restaurant_login) required' });
   }
   const normalized = email.toLowerCase().trim();
@@ -170,7 +173,7 @@ export const resendRestaurantOtp = async (req: Request, res: Response) => {
   res.json({
     message: delivered ? 'New code sent' : 'Email delivery disabled in development.',
     expiresAt, emailDelivered: delivered,
-    ...(process.env.NODE_ENV !== 'production' && !delivered ? { _devOtp: otp } : {}),
+    ...(process.env.NODE_ENV === 'development' && process.env.SHOW_DEV_OTP === 'true' && !delivered ? { _devOtp: otp } : {}),
   });
 };
 
@@ -197,7 +200,8 @@ export const updateMe = async (req: any, res: Response) => {
 
 export const changePassword = async (req: any, res: Response) => {
   const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Current and new password required' });
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) return res.status(400).json({ message: 'Current and new password required' });
+  if (Buffer.byteLength(newPassword) > 72) return res.status(400).json({ message: 'Password exceeds 72 bytes' });
   if (newPassword.length < 6) return res.status(400).json({ message: 'New password must be at least 6 characters' });
   const user = await User.findById(req.user.id);
   if (!user || user.isDeleted) return res.status(404).json({ message: 'User not found' });
@@ -213,15 +217,18 @@ export const changePassword = async (req: any, res: Response) => {
 
 export const refreshToken = async (req: Request, res: Response) => {
   const { refreshToken } = req.body;
-  if (!refreshToken) return res.status(401).json({ message: 'Refresh token required' });
+  if (typeof refreshToken !== 'string' || !refreshToken) return res.status(401).json({ message: 'Refresh token required' });
   try {
     const payload = verifyRefreshToken(refreshToken);
     const user = await User.findById(payload.id);
-    if (!user || user.isDeleted || user.refreshToken !== refreshToken) return res.status(401).json({ message: 'Invalid refresh token' });
+    if (!user || user.isDeleted || user.isSuspended || user.refreshToken !== refreshToken) return res.status(401).json({ message: 'Invalid refresh token' });
     const token = signToken({ id: user._id.toString(), role: user.role });
     const newRefreshToken = signRefreshToken({ id: user._id.toString(), role: user.role });
-    user.refreshToken = newRefreshToken;
-    await user.save();
+    const rotated = await User.updateOne(
+      { _id: user._id, role: user.role, isDeleted: { $ne: true }, isSuspended: { $ne: true }, refreshToken },
+      { $set: { refreshToken: newRefreshToken } },
+    );
+    if (rotated.modifiedCount !== 1) return res.status(401).json({ message: 'Invalid refresh token' });
     res.json({ token, refreshToken: newRefreshToken });
   } catch {
     res.status(401).json({ message: 'Invalid refresh token' });

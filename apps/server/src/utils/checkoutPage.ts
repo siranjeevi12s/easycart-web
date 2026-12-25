@@ -8,6 +8,7 @@
 import { env } from '../config/env';
 
 export interface CheckoutPageParams {
+  nonce: string;
   keyId: string;
   razorpayOrderId: string;
   amountPaise: number;
@@ -21,6 +22,8 @@ export interface CheckoutPageParams {
   // Multi-seller batch: every sibling order covered by this one payment
   batchOrderIds?: string[];
 }
+
+const scriptValue = (v: unknown) => JSON.stringify(v ?? null).replace(/</g, '\\u003c');
 
 const esc = (s: string) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -53,11 +56,11 @@ export function renderCheckoutPage(p: CheckoutPageParams): string {
   <button class="btn ghost" id="cancel">Cancel</button>
   <p class="muted" id="status"></p>
 </div>
-<script>
+<script nonce="${esc(p.nonce)}">
 (function () {
-  var appOrderId = ${JSON.stringify(p.appOrderId)};
-  var batchOrderIds = ${JSON.stringify(p.batchOrderIds || [p.appOrderId])};
-  var scheme = ${JSON.stringify(scheme)};
+  var appOrderId = ${scriptValue(p.appOrderId)};
+  var batchOrderIds = ${scriptValue(p.batchOrderIds || [p.appOrderId])};
+  var scheme = ${scriptValue(scheme)};
   function backToApp(params) {
     // Always attach the full batch so one payment verifies every sibling order
     params.orderIds = batchOrderIds;
@@ -70,13 +73,13 @@ export function renderCheckoutPage(p: CheckoutPageParams): string {
     backToApp({ orderId: appOrderId, cancelled: '1' });
   };
   var options = {
-    key: ${JSON.stringify(p.keyId)},
-    amount: ${p.amountPaise},
-    currency: ${JSON.stringify(p.currency)},
-    order_id: ${JSON.stringify(p.razorpayOrderId)},
+    key: ${scriptValue(p.keyId)},
+    amount: ${Number(p.amountPaise)},
+    currency: ${scriptValue(p.currency)},
+    order_id: ${scriptValue(p.razorpayOrderId)},
     name: 'EasyCart',
-    description: ${JSON.stringify('Order ' + p.orderNumber + ' • ' + p.restaurantName)},
-    prefill: { name: ${JSON.stringify(p.customerName || '')}, email: ${JSON.stringify(p.customerEmail || '')}, contact: ${JSON.stringify(p.customerPhone || '')} },
+    description: ${scriptValue('Order ' + p.orderNumber + ' • ' + p.restaurantName)},
+    prefill: { name: ${scriptValue(p.customerName || '')}, email: ${scriptValue(p.customerEmail || '')}, contact: ${scriptValue(p.customerPhone || '')} },
     theme: { color: '#F5C923' },
     handler: function (resp) {
       document.getElementById('status').textContent = 'Payment received — returning to EasyCart…';

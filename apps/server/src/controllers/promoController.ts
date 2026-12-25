@@ -121,6 +121,7 @@ export const promoCheckoutPage = async (req: any, res: Response) => {
     return res.send('<h3>Already processed — return to EasyCart to check campaign status.</h3>');
   const restaurant = await Restaurant.findById(campaign.restaurantId);
   const html = renderCheckoutPage({
+    nonce: res.locals.nonce,
     keyId: env.RAZORPAY_KEY_ID,
     razorpayOrderId: campaign.payment.razorpayOrderId || '',
     amountPaise: campaign.payment.amountPaise || 0,

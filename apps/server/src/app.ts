@@ -1,3 +1,5 @@
+import { acceptingOrders, merchantId } from './services/liveCheckout';
+import { randomBytes } from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -16,6 +18,13 @@ import { notFound, errorHandler } from './middleware/error';
 
 const app = express();
 
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
+app.set('query parser', 'simple');
+app.use((_req, res, next) => {
+  res.locals.nonce = randomBytes(18).toString('base64');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use(helmet({
   crossOriginResourcePolicy: false,
   // Our hosted checkout pages run inline scripts + load the Razorpay SDK
@@ -24,7 +33,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-      'script-src': ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+      'script-src': ["'self'", (_req, res) => "'nonce-" + (res as express.Response).locals.nonce + "'", 'https://checkout.razorpay.com'],
       'connect-src': ["'self'", 'https://checkout.razorpay.com', 'https://api.razorpay.com'],
       'frame-src': ["'self'", 'https://checkout.razorpay.com', 'https://api.razorpay.com'],
       'form-action': ["'self'", 'https://checkout.razorpay.com'],
@@ -38,12 +47,6 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type'],
 }));
-// Webhook HMACs are computed over RAW bytes — capture before express.json().
-// body-parser skips already-parsed requests, so later express.json() is unaffected.
-app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
-
 const limiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW,
   max: env.RATE_LIMIT_MAX,
@@ -71,15 +74,31 @@ app.use('/api/auth/restaurant/register-verify', authLimiter);
 app.use('/api/auth/restaurant/login-verify', authLimiter);
 app.use('/api/auth/restaurant/otp-resend', authLimiter);
 
+app.use('/api/auth/change-password', authLimiter);
+app.use('/api/auth/refresh-token', authLimiter);
+
+// Limit traffic before reading bodies. Only image-capable routes need large JSON.
+app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb', inflate: false }));
+const imageBody = express.json({ limit: '10mb', inflate: false });
+app.post(['/api/restaurants', '/api/restaurants/:id/menu'], imageBody);
+app.put(['/api/restaurants/:id', '/api/menu/:id', '/api/auth/me'], imageBody);
+app.use(express.json({ limit: '128kb', inflate: false }));
+app.use(express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 50, inflate: false }));
+
 app.get('/health', (_req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 
-// The catalog contains demo listings. Keep both app and hosted checkout
-// unavailable until genuine merchants have been approved server-side.
-const checkoutPaused: express.RequestHandler = (_req, res) => {
-  res.status(403).json({ code: 'CHECKOUT_PAUSED', message: 'Checkout is disabled for demo listings.' });
+app.get('/api/checkout', async (_req, res, next) => {
+  try { res.json({ restaurantId: await acceptingOrders() ? merchantId : null }); }
+  catch (err) { next(err); }
+});
+const requireLive: express.RequestHandler = async (_req, res, next) => {
+  try {
+    if (await acceptingOrders()) return next();
+    res.status(403).json({ code: 'CHECKOUT_PAUSED', message: 'Checkout is unavailable.' });
+  } catch (err) { next(err); }
 };
-app.post(['/api/orders', '/api/payments/create'], checkoutPaused);
-app.get('/api/payments/checkout/:rzpOrderId', checkoutPaused);
+app.post(['/api/orders', '/api/payments/create'], requireLive);
+app.get('/api/payments/checkout/:rzpOrderId', requireLive);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/restaurants', restaurantRoutes);

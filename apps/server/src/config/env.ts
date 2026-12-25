@@ -5,6 +5,7 @@ dotenv.config();
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
+  TRUST_PROXY_HOPS: Number(process.env.TRUST_PROXY_HOPS || '0'),
   PORT: parseInt(process.env.PORT || '5000', 10),
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/easycart',
   JWT_SECRET: process.env.JWT_SECRET || 'dev-jwt-secret-change-me-32-chars-min',
@@ -50,7 +51,26 @@ if (env.EMAIL_PROVIDER === 'gmail_api') {
     throw new Error('[env] Invalid GMAIL_SENDER_EMAIL');
   }
 }
+if (!Number.isInteger(env.TRUST_PROXY_HOPS) || env.TRUST_PROXY_HOPS < 0 || env.TRUST_PROXY_HOPS > 10) {
+  throw new Error('[env] Invalid TRUST_PROXY_HOPS');
+}
+if (![env.RATE_LIMIT_MAX, env.RATE_LIMIT_WINDOW].every(n => Number.isSafeInteger(n) && n > 0)) {
+  throw new Error('[env] Rate limits must be positive integers');
+}
+if (!['development', 'test', 'production'].includes(env.NODE_ENV) ||
+    ((process.env.WEBSITE_SITE_NAME || process.env.RENDER_SERVICE_ID) && env.NODE_ENV !== 'production')) {
+  throw new Error('[env] Azure and Render hosting require NODE_ENV=production');
+}
 if (env.NODE_ENV === 'production') {
+  if (env.JWT_SECRET.trim().length < 32 || env.JWT_REFRESH_SECRET.trim().length < 32) {
+    throw new Error('[env] Both JWT secrets must have at least 32 characters');
+  }
+  for (const origin of env.CORS_ORIGIN) {
+    const url = new URL(origin.trim());
+    if (url.protocol !== 'https:' || url.origin !== origin.trim() || url.hostname.includes('*')) {
+      throw new Error('[env] CORS_ORIGIN requires exact HTTPS origins in production');
+    }
+  }
   const required: Array<[string, string]> = [
     ['JWT_SECRET', env.JWT_SECRET],
     ['JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET],
