@@ -237,8 +237,8 @@ export const paymentService = {
   },
 
   /** Verify Razorpay webhook signature against the RAW request body. */
-  verifyWebhookSignature(rawBody: string, signature: string): boolean {
-    const secret = env.RAZORPAY_WEBHOOK_SECRET || env.RAZORPAY_KEY_SECRET;
+  verifyWebhookSignature(rawBody: string | Buffer, signature: string): boolean {
+    const secret = env.RAZORPAY_WEBHOOK_SECRET;
     if (!signature || !secret || secret.includes('dummy')) return false;
     try {
       const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');

@@ -1,3 +1,4 @@
+import { liveOrderIds } from '../services/liveCheckout';
 import { Response } from 'express';
 import { AuthRequest } from '../types';
 import { Restaurant } from '../models/Restaurant';
@@ -109,13 +110,14 @@ async function assertOwner(req: AuthRequest, restaurantId: string) {  const r = 
 /** GET /restaurants/:id/payout — owner sees full details + earnings summary */
 export const getPayoutDetails = async (req: AuthRequest, res: Response) => {
   const r = await assertOwner(req, req.params.id as string);
-  const paidOrders = await Order.find({ restaurantId: r._id, paymentStatus: 'PAID' });
-  const settlements = await Settlement.find({ restaurantId: r._id });
+  const ids = await liveOrderIds(r._id);
+  const paidOrders = await Order.find({ _id: { $in: ids }, restaurantId: r._id, paymentStatus: 'PAID' });
+  const settlements = await Settlement.find({ restaurantId: r._id, orderId: { $in: ids } });
   const pending = paidOrders.filter((o) => o.payoutStatus !== 'SETTLED');
   const settled = paidOrders.filter((o) => o.payoutStatus === 'SETTLED');
   const sum = (arr: any[], f: (o: any) => number) => arr.reduce((s, o) => s + (f(o) || 0), 0);
   // Prefer backfilled split fields; fall back to totals for legacy orders
-  const restShare = (o: any) => o.restaurantAmount || o.totalAmount || 0;
+  const restShare = (o: any) => o.restaurantAmount ?? o.totalAmount ?? 0;
   const feeShare = (o: any) => o.platformFee ?? 0;
   res.json({
     restaurantId: r._id,
@@ -274,8 +276,9 @@ export const getPublicPaymentInfo = async (req: AuthRequest, res: Response) => {
 /** GET /restaurants/:id/settlements — owner lists PAID orders with payout status */
 export const listSettlements = async (req: AuthRequest, res: Response) => {
   const r = await assertOwner(req, req.params.id as string);
+  const ids = await liveOrderIds(r._id);
   // Prefer the Settlement ledger (has split + Route status); fall back to orders.
-  const ledger = await Settlement.find({ restaurantId: r._id }).sort({ createdAt: -1 }).limit(100);
+  const ledger = await Settlement.find({ restaurantId: r._id, orderId: { $in: ids } }).sort({ createdAt: -1 }).limit(100);
   if (ledger.length > 0) {
     const orderIds = ledger.map((s) => s.orderId);
     const orders = await Order.find({ _id: { $in: orderIds } }).select('orderNumber totalAmount paymentId razorpayOrderId createdAt');
@@ -299,7 +302,7 @@ export const listSettlements = async (req: AuthRequest, res: Response) => {
       };
     }));
   }
-  const orders = await Order.find({ restaurantId: r._id, paymentStatus: 'PAID' })
+  const orders = await Order.find({ _id: { $in: ids }, restaurantId: r._id, paymentStatus: 'PAID' })
     .sort({ createdAt: -1 })
     .limit(100)
     .select('orderNumber totalAmount platformFee restaurantAmount paymentId razorpayOrderId payoutStatus settledAt settlementRef createdAt');
@@ -312,6 +315,7 @@ export const markSettled = async (req: AuthRequest, res: Response) => {
   const order = await Order.findOne({ _id: req.params.orderId as string, restaurantId: r._id });
   if (!order) return res.status(404).json({ message: 'Order not found' });
   if (order.paymentStatus !== 'PAID') return res.status(400).json({ message: 'Only PAID orders can be settled' });
+  if (!(await liveOrderIds(r._id)).some(id => String(id) === String(order._id))) return res.status(403).json({ message: 'Only live payments can be settled.' });
   order.payoutStatus = 'SETTLED';
   order.settledAt = new Date();
   order.settlementRef = String(req.body?.settlementRef || `MANUAL-${Date.now()}`).slice(0, 200);

@@ -1,3 +1,4 @@
+import { liveLedger, livePaid } from '../services/liveCheckout';
 import { Router } from 'express';
 import { authenticate, authorize } from '../middleware/auth';
 import type { AuthRequest } from '../types';
@@ -257,11 +258,12 @@ router.get('/stats', asyncHandler(async (_req, res) => {
     Restaurant.countDocuments({ isDeleted: { $ne: true }, isActive: true, approvalStatus: 'approved' }),
     Order.countDocuments({ isDeleted: { $ne: true } }),
     Order.countDocuments({ isDeleted: { $ne: true }, orderStatus: { $in: ['PAID', 'ACCEPTED', 'PREPARING'] } }),
-    Order.aggregate([{ $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } }, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
-    Order.aggregate([{ $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } }, { $group: { _id: null, total: { $sum: '$platformFee' } } }]),
+    Order.aggregate([{ $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } }, ...livePaid, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
+    Order.aggregate([{ $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } }, ...livePaid, { $group: { _id: null, total: { $sum: '$platformFee' } } }]),
     Order.aggregate([
       { $match: { isDeleted: { $ne: true }, createdAt: { $gte: since } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, n: { $sum: 1 }, gmv: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'PAID'] }, '$totalAmount', 0] } } } },
+      liveLedger,
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, n: { $sum: 1 }, gmv: { $sum: { $cond: [{ $and: [{ $eq: ['$paymentStatus', 'PAID'] }, { $gt: [{ $size: '$livePayment' }, 0] }] }, '$totalAmount', 0] } } } },
       { $sort: { _id: 1 } },
     ]),
     User.aggregate([
@@ -276,7 +278,7 @@ router.get('/stats', asyncHandler(async (_req, res) => {
     ]),
     Order.aggregate([{ $match: { isDeleted: { $ne: true } } }, { $group: { _id: '$orderStatus', n: { $sum: 1 } } }]),
     Order.aggregate([
-      { $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } },
+      { $match: { isDeleted: { $ne: true }, paymentStatus: 'PAID' } }, ...livePaid,
       { $group: { _id: '$restaurantId', gmv: { $sum: '$totalAmount' }, orders: { $sum: 1 } } },
       { $sort: { gmv: -1 } },
       { $limit: 5 },

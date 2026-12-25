@@ -7,6 +7,10 @@ export const OTP_EXPIRES_MINUTES = Number(process.env.OTP_EXPIRES_MINUTES || '10
 export const OTP_MAX_ATTEMPTS = Number(process.env.OTP_MAX_ATTEMPTS || '5');
 export const OTP_RESEND_COOLDOWN_SEC = Number(process.env.OTP_RESEND_COOLDOWN_SEC || '60');
 
+if (![OTP_EXPIRES_MINUTES, OTP_MAX_ATTEMPTS, OTP_RESEND_COOLDOWN_SEC].every(n => Number.isSafeInteger(n) && n > 0)) {
+  throw new Error('Invalid OTP configuration');
+}
+
 function randomOtp(): string {
   // 6-digit, crypto-secure, no leading-zero issue
   return String(crypto.randomInt(100000, 1000000));
@@ -39,34 +43,22 @@ export async function assertResendAllowed(email: string, purpose: OtpPurpose): P
 
 export async function verifyOtp(email: string, purpose: OtpPurpose, code: string): Promise<void> {
   const normalized = email.toLowerCase().trim();
-  const record = await OtpCode.findOne({ email: normalized, purpose, consumed: false }).sort({ createdAt: -1 });
-  if (!record) {
-    const err: any = new Error('No active code — request a new one');
-    err.status = 400;
-    throw err;
+  // Reserve an attempt before comparing so concurrent submissions share one budget.
+  const record = await OtpCode.findOneAndUpdate(
+    { email: normalized, purpose, consumed: false, expiresAt: { $gt: new Date() }, attempts: { $lt: OTP_MAX_ATTEMPTS } },
+    { $inc: { attempts: 1 } },
+    { sort: { createdAt: -1 }, new: true },
+  );
+  const inactive = () => Object.assign(new Error('Code unavailable or expired — request a new code'), { status: 400 });
+  if (!record) throw inactive();
+  if (!(await bcrypt.compare(code.trim(), record.codeHash))) {
+    const remaining = OTP_MAX_ATTEMPTS - record.attempts;
+    if (!remaining) throw Object.assign(new Error('Request a new code'), { status: 429 });
+    throw Object.assign(new Error('Invalid code (' + remaining + ' attempts left)'), { status: 400 });
   }
-  if (record.expiresAt.getTime() < Date.now()) {
-    await OtpCode.deleteMany({ email: normalized, purpose });
-    const err: any = new Error('Code expired — request a new one');
-    err.status = 400;
-    throw err;
-  }
-  if (record.attempts >= OTP_MAX_ATTEMPTS) {
-    await OtpCode.deleteMany({ email: normalized, purpose });
-    const err: any = new Error('Too many wrong attempts — request a new code');
-    err.status = 429;
-    throw err;
-  }
-  const ok = await bcrypt.compare(code.trim(), record.codeHash);
-  if (!ok) {
-    record.attempts += 1;
-    await record.save();
-    const err: any = new Error(`Invalid code (${OTP_MAX_ATTEMPTS - record.attempts} attempts left)`);
-    err.status = 400;
-    throw err;
-  }
-  record.consumed = true;
-  await record.save();
-  // Single-use: wipe siblings so a leaked older code can't be replayed
-  await OtpCode.deleteMany({ email: normalized, purpose, _id: { $ne: record._id } });
+  const result = await OtpCode.updateOne(
+    { _id: record._id, consumed: false, expiresAt: { $gt: new Date() } },
+    { $set: { consumed: true } },
+  );
+  if (result.modifiedCount !== 1) throw inactive();
 }
