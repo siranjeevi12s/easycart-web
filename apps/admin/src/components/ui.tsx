@@ -12,7 +12,7 @@ const KIND: Record<string, 'success' | 'warning' | 'error' | 'info' | 'default'>
   expired: 'default', cancelled: 'default', refunded: 'info', rejected_promo: 'error',
 };
 export function StatusChip({ status }: { status: string }) {
-  return <Chip label={status} size="small" color={KIND[status] || 'default'} sx={{ fontWeight: 700 }} />;
+  return <Chip label={status || 'Unknown'} size="small" color={KIND[status] || 'default'} sx={{ fontWeight: 700 }} />;
 }
 
 /* ---------- PageHeader ---------- */
@@ -33,9 +33,9 @@ export function StatCard({ value, label, highlight }: { value: ReactNode; label:
   const { mode } = useThemeMode();
   void mode;
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: 2.5, bgcolor: highlight ? brand.primary : 'background.paper', color: highlight ? '#191919' : 'text.primary', height: '100%' }}>
-      <Typography variant="h4" fontWeight={800}>{value}</Typography>
-      <Typography color={highlight ? 'white' : 'text.secondary'} variant="body2">{label}</Typography>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: { xs: 1.5, sm: 2.5 }, overflowWrap: 'anywhere', bgcolor: highlight ? brand.primary : 'background.paper', color: highlight ? '#191919' : 'text.primary', height: '100%' }}>
+      <Typography variant="h4" fontWeight={800} sx={{ fontSize: { xs: '1.35rem', sm: '2rem' } }}>{value ?? '—'}</Typography>
+      <Typography color={highlight ? 'inherit' : 'text.secondary'} variant="body2">{label}</Typography>
     </Box>
   );
 }
@@ -57,31 +57,39 @@ interface TableProps<T> {
   rowKey: (row: T) => string;
   empty?: string;
 }
+function cellValue(value: ReactNode) {
+  return value == null || (typeof value === 'string' && !value.trim()) ? '—' : value;
+}
+
 export function DataTable<T>({ cols, rows, total, page, limit, onPage, rowKey, empty = 'No records.' }: TableProps<T>) {
   return (
-    <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflowX: 'auto' }}>
-      <Table size="small" sx={{ minWidth: 640 }}>
-        <TableHead>
-          <TableRow>
-            {cols.map((c) => (
-              <TableCell key={c.key}><b>{c.label}</b></TableCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={rowKey(r)} hover>
-              {cols.map((c) => (
-                <TableCell key={c.key}>{c.render ? c.render(r) : c.value?.(r)}</TableCell>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+      {rows.length === 0 ? (
+        <Typography align="center" color="text.secondary" sx={{ py: 3 }}>{empty}</Typography>
+      ) : (
+        <TableContainer>
+          <Table size="small" sx={{ minWidth: 640 }}>
+            <TableHead>
+              <TableRow>
+                {cols.map((c) => (
+                  <TableCell key={c.key}><b>{c.label}</b></TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={rowKey(r)} hover>
+                  {cols.map((c) => (
+                    <TableCell key={c.key}>{cellValue(c.render ? c.render(r) : c.value?.(r))}</TableCell>
+                  ))}
+                </TableRow>
               ))}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow><TableCell colSpan={cols.length} align="center"><Typography color="text.secondary" sx={{ py: 2 }}>{empty}</Typography></TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
       <TablePagination
+        sx={{ '& .MuiTablePagination-toolbar': { flexWrap: 'wrap', justifyContent: 'center', px: 1 }, '& .MuiTablePagination-spacer': { display: { xs: 'none', sm: 'block' } } }}
         component="div"
         count={total}
         page={page - 1}
@@ -90,15 +98,15 @@ export function DataTable<T>({ cols, rows, total, page, limit, onPage, rowKey, e
         onPageChange={(_, p) => onPage(p + 1, limit)}
         onRowsPerPageChange={(e) => onPage(1, parseInt(e.target.value, 10))}
       />
-    </TableContainer>
+    </Box>
   );
 }
 
 /* ---------- SearchFilterBar ---------- */
 export function SearchFilterBar({ search, onSearch, children, placeholder = 'Search…' }: { search: string; onSearch: (v: string) => void; children?: ReactNode; placeholder?: string }) {
   return (
-    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-      <TextField size="small" placeholder={placeholder} value={search} onChange={(e) => onSearch(e.target.value)} sx={{ minWidth: 220 }} aria-label="Search" />
+    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2, '& > .MuiFormControl-root': { flexGrow: { xs: 1, sm: 0 }, maxWidth: '100%' } }}>
+      <TextField size="small" placeholder={placeholder} value={search} onChange={(e) => onSearch(e.target.value)} sx={{ minWidth: 0, width: { xs: '100%', sm: 260 } }} aria-label="Search" />
       {children}
     </Box>
   );

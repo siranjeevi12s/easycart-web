@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ErrorBox } from '../components/ErrorBox';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Chip, SegmentedButtons, useTheme } from 'react-native-paper';
 import { api } from '../services/api';
@@ -32,22 +33,34 @@ export default function Payments() {
   const [settlements, setSettlements] = useState<any[]>([]);
   const [settlingId, setSettlingId] = useState<string | null>(null);
 
+  const [outletError, setOutletError] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const [pending, setPending] = useState(true);
+  const request = useRef(0);
   const loadRestaurants = useCallback(async () => {
     try {
       const { data } = await api.get('/restaurants/my');
-      setRestaurants(data || []);
-      if (data?.length > 0 && !selectedId) setSelectedId(data[0]._id);
+      if (!Array.isArray(data)) throw new Error();
+      const outlets = data.filter(r => r?._id);
+      setRestaurants(outlets);
+      setOutletError(false);
+      setSelectedId(prev => outlets.some(r => r._id === prev) ? prev : outlets[0]?._id || '');
     } catch (e: any) {
-      show(e.response?.data?.message || 'Failed to load restaurants');
+      setOutletError(true);
     } finally {
       setLoading(false);
     }
-  }, [selectedId, show]);
+  }, []);
 
   const loadPayout = useCallback(async (id: string) => {
-    if (!id) return;
+    if (!id) { setRefreshing(false); return; }
+    const ticket = ++request.current;
+    setPending(true);
+    setDetailError(false);
     try {
       const { data } = await api.get(`/restaurants/${id}/payout`);
+      if (ticket !== request.current) return;
+      if (!data) throw new Error();
       setPayout(data);
       setMode(data.payoutMode || 'UPI');
       setUpiId(data.payoutUpiId || '');
@@ -57,11 +70,11 @@ export default function Payments() {
       setBankName(data.payoutBankName || '');
       setLinkedAccount(data.razorpayLinkedAccountId || '');
       const s = await api.get(`/restaurants/${id}/settlements`);
-      setSettlements(s.data || []);
+      if (ticket === request.current) setSettlements(Array.isArray(s.data) ? s.data.filter(Boolean) : []);
     } catch (e: any) {
-      show(e.response?.data?.message || 'Failed to load payout details');
+      if (request.current === ticket) setDetailError(true);
     } finally {
-      setRefreshing(false);
+      if (request.current === ticket) { setPending(false); setRefreshing(false); }
     }
   }, [show]);
 
@@ -108,7 +121,7 @@ export default function Payments() {
     setSettlingId(orderId);
     try {
       await api.patch(`/restaurants/${selectedId}/settlements/${orderId}`, { settlementRef: `UPI-${Date.now()}` });
-      show('Marked settled — amount transferred to your account');
+      show('Settlement recorded. Check your bank for the transfer.');
       loadPayout(selectedId);
     } catch (e: any) {
       Alert.alert('Failed', e.response?.data?.message || 'Error');
@@ -117,6 +130,7 @@ export default function Payments() {
     }
   };
 
+  if (outletError) return <Screen><ErrorBox message="Couldn’t load your restaurants" onRetry={loadRestaurants} /></Screen>;
   if (loading) {
     return (
       <Screen scroll={false} style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -138,25 +152,28 @@ export default function Payments() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); if (selectedId) loadPayout(selectedId); }} />}>
-      <AppText variant="title">Payments</AppText>
+      <AppText variant="title">Payouts</AppText>
       <AppText variant="body" tone="muted" style={{ marginBottom: 12 }}>
-        Order money settles to the account below.
+        Choose an outlet to review earnings and payout details.
       </AppText>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }}>
         <View style={{ flexDirection: 'row', gap: 6, paddingRight: 16 }}>
           {restaurants.map((r: any) => (
-            <Chip key={r._id} selected={selectedId === r._id} onPress={() => setSelectedId(r._id)} compact>
-              {r.name} {r.payoutEnabled ? '✓' : '• off'}
+            <Chip key={r._id} selected={selectedId === r._id} onPress={() => { if (selectedId !== r._id) { request.current++; setPending(true); setSelectedId(r._id); } }} compact>
+              {r.name}{!r.payoutEnabled ? ' • off' : ''}
             </Chip>
           ))}
         </View>
       </ScrollView>
 
+      {pending ? <ActivityIndicator accessibilityLabel="Loading payout details" /> : detailError ? (
+        <ErrorBox message="Couldn’t load payout details" onRetry={() => loadPayout(selectedId)} />
+      ) : <>
       {selected && !selected.payoutEnabled && (
         <AppCard outlined style={{ backgroundColor: theme.colors.errorContainer }}>
           <AppText variant="bodyBold">{selected.name} cannot receive orders yet</AppText>
-          <AppText variant="caption">Complete the form below to go live and receive order amounts.</AppText>
+          <AppText variant="caption">Add payout details below to receive funds.</AppText>
         </AppCard>
       )}
       {payout?.payoutEnabled && (
@@ -165,7 +182,7 @@ export default function Payments() {
             Payouts active — {payout.payoutMode === 'UPI' ? `UPI ${payout.payoutUpiId}` : `${payout.payoutBankName} ****${(payout.payoutAccountNumber || '').slice(-4)}`}
           </AppText>
           <AppText variant="caption" tone="primary">
-            {payout.settlementMode === 'ROUTE_AUTO' ? 'Razorpay Route auto-split ON' : 'Settlement queued (platform settles to the above account)'}
+            {payout.settlementMode === 'ROUTE_AUTO' ? 'Razorpay Route auto-split ON' : 'The platform sends payouts to this account.'}
           </AppText>
         </AppCard>
       )}
@@ -236,6 +253,7 @@ export default function Payments() {
       {settlements.length === 0 && (
         <EmptyState icon="history" message="No paid orders yet" hint="Settlements appear here." />
       )}
+      </>}
     </Screen>
   );
 }

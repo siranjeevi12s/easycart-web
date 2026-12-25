@@ -10,8 +10,8 @@ import { AppButton } from '../components/AppButton';
 import { AppTextField } from '../components/AppTextField';
 import { AppCard } from '../components/AppCard';
 
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
-const TERMS_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const PRIVACY_POLICY_URL = 'https://simplecart.me/privacy-policy';
+const TERMS_URL = 'https://simplecart.me/terms-and-conditions';
 
 export default function Login({ navigation }: any) {
   const theme = useTheme();
@@ -37,20 +37,21 @@ export default function Login({ navigation }: any) {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center' }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-          <AppText variant="title">Welcome back</AppText>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', paddingVertical: 20 }}>
+          <AppText variant="captionBold" tone="primary" style={{ letterSpacing: 1.4, marginBottom: 6 }}>EASYCART  /  CUSTOMER</AppText>
+          <AppText variant="display">Welcome back</AppText>
           <AppText variant="body" tone="muted" style={{ marginBottom: 20 }}>
-            Pre-order • Pay • Pick up without waiting
+            Sign in to explore menus and save your favourites.
           </AppText>
           <AppTextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           <AppTextField label="Password" value={password} onChangeText={setPassword} secure secureToggle />
-          <AppButton title="Login" onPress={submit} loading={busy} style={{ marginTop: 4 }} />
-          <AppButton title="No account? Register" variant="text" onPress={() => navigation.navigate('Register')} style={{ marginTop: 4 }} />
+          <AppButton title="Sign in" onPress={submit} loading={busy} style={{ marginTop: 4 }} />
+          <AppButton title="Create an account" variant="text" onPress={() => navigation.navigate('Register')} style={{ marginTop: 4 }} />
           <View style={{ marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
-            <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}>
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}>
               <AppText variant="caption" tone="primary" style={{ textDecorationLine: 'underline' }}>Privacy Policy</AppText>
             </Pressable>
-            <Pressable onPress={() => Linking.openURL(TERMS_URL)}>
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => Linking.openURL(TERMS_URL)}>
               <AppText variant="caption" tone="primary" style={{ textDecorationLine: 'underline' }}>Terms &amp; Conditions</AppText>
             </Pressable>
           </View>

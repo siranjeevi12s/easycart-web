@@ -1,3 +1,4 @@
+import { records, fmtINR } from '../display';
 import { useEffect, useState } from 'react';
 import { Alert, Box, CircularProgress, Grid, Typography } from '@mui/material';
 import { api } from '../services/api';
@@ -19,7 +20,7 @@ export default function Dashboard() {
 
   const fetch = async () => {
     try {
-      const { data } = await api.get('/orders');
+      const data = records((await api.get('/orders')).data);
       setOrders(data);
       setStats({
         new: data.filter((o: any) => o.orderStatus === 'PAID').length,
@@ -31,23 +32,24 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetch();
-    const SOCKET_URL = 'https://easycart-web-production.up.railway.app';
-    const socket = io(SOCKET_URL, { auth: { token: localStorage.getItem('token') } });
+    const SOCKET_URL = 'https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net';
+    const socket = io(SOCKET_URL, { transports: ['websocket'], auth: { token: localStorage.getItem('token') } });
     // Room membership is lost on reconnect.
     socket.on('connect', () => {
       api.get('/restaurants/my').then(({ data }) => {
-        data.forEach((r: any) => socket.emit('join:restaurant', r._id));
+        records(data).forEach((r: any) => socket.emit('join:restaurant', r._id));
       }).catch(() => show('Could not subscribe to live orders', 'error'));
     });
     socket.on('order:new', (order: any) => {
       fetch();
-      show(`New order ${order.orderNumber} — ₹${order.totalAmount} — PAID`);
+      if (!order) return;
+      show(`New order ${order.orderNumber || '—'} — ${fmtINR(order.totalAmount)} — PAID`);
       // Optional: browser notification
-      if ('Notification' in window && Notification.permission === 'granted') new Notification(`New order ${order.orderNumber}`, { body: `₹${order.totalAmount} — ${order.items?.length} items` });
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(`New order ${order.orderNumber || '—'}`, { body: `${fmtINR(order.totalAmount)} — ${order.items?.length ?? '—'} items` });
     });
     socket.on('order:update', (order: any) => {
       fetch();
-      if (order.orderStatus === 'CANCELLED') show(`Order ${order.orderNumber} cancelled`, 'error');
+      if (order?.orderStatus === 'CANCELLED') show(`Order ${order.orderNumber || '—'} cancelled`, 'error');
     });
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     return () => { socket.disconnect(); };

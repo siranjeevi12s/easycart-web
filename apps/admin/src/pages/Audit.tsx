@@ -26,7 +26,7 @@ export default function Audit() {
             { key: 'time', label: 'Time', value: (a: any) => fmtDate(a.createdAt) },
             { key: 'admin', label: 'Admin', value: (a: any) => a.adminEmail || a.adminId?.email || '—' },
             { key: 'action', label: 'Action', value: (a: any) => <code style={{ fontSize: 12 }}>{a.action}</code> },
-            { key: 'target', label: 'Target', value: (a: any) => `${a.targetType}${a.targetId ? ` • ${String(a.targetId).slice(-6)}` : ''}` },
+            { key: 'target', label: 'Target', value: (a: any) => `${a.targetType || '—'}${a.targetId ? ` • ${String(a.targetId).slice(-6)}` : ''}` },
             { key: 'reason', label: 'Reason', value: (a: any) => a.reason || '—' },
             { key: 'outcome', label: 'Outcome', value: (a: any) => a.outcome },
           ]}

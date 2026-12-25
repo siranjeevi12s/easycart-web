@@ -6,7 +6,7 @@ import AuthCard from '../components/AuthCard';
 import { useSnack } from '../components/useSnack';
 import { brand } from '../theme/tokens';
 
-const PRIVACY_POLICY_URL = 'https://easycart-demo-dev.netlify.app/privacy-policy';
+const PRIVACY_POLICY_URL = '/privacy-policy';
 
 export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
@@ -28,11 +28,11 @@ export default function Register() {
   const requestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    if (!consent) { show('Please accept the Privacy Policy and Terms & Conditions', 'error'); return; }
+    if (!consent) { show('Please agree to the Terms and Conditions and confirm you have read the Privacy Policy.', 'error'); return; }
     if (!form.name.trim() || !form.email.trim() || !form.password) { show('Name, email and password required', 'error'); return; }
     setBusy(true);
     try {
-      const { data } = await api.post('/auth/restaurant/register-otp', { ...form, email: form.email.trim() });
+      const { data } = await api.post('/auth/restaurant/register-otp', { ...form, email: form.email.trim(), phone: form.phone.trim() || undefined });
       setStep(2);
       setCooldown(60);
       show(data.emailDelivered ? `Code sent to ${form.email}` : 'Email delivery disabled in development.', 'success');
@@ -50,10 +50,10 @@ export default function Register() {
   const verifyAndCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    if (otp.trim().length < 4) { setErr('Enter the 6-digit code'); return; }
+    if (otp.trim().length !== 6) { setErr('Enter the 6-digit code'); return; }
     setBusy(true);
     try {
-      const { data } = await api.post('/auth/restaurant/register-verify', { ...form, email: form.email.trim(), otp: otp.trim() });
+      const { data } = await api.post('/auth/restaurant/register-verify', { ...form, email: form.email.trim(), phone: form.phone.trim() || undefined, otp: otp.trim() });
       saveSession(data.token, data.refreshToken, data.user);
       show('Account verified & created', 'success');
       nav('/');
@@ -94,8 +94,7 @@ export default function Register() {
             control={<Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)} color="primary" />}
             label={
               <Typography variant="caption" sx={{ lineHeight: 1.5 }}>
-                I agree to the <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={{ color: brand.primary, textDecoration: 'underline' }}>Privacy Policy</a>{' '}
-                and <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={{ color: brand.primary, textDecoration: 'underline' }}>Terms &amp; Conditions</a>.
+                I agree to the <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Terms and Conditions</a> and have read the <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
               </Typography>
             }
             labelPlacement="end"
@@ -104,7 +103,7 @@ export default function Register() {
           <Button type="submit" variant="contained" size="large" disabled={busy} sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 48 }}>
             {busy ? 'Sending code…' : 'Send verification code →'}
           </Button>
-          <Typography variant="body2" textAlign="center"><MuiLink component={Link} to="/login">Already have account? Login</MuiLink></Typography>
+          <Typography variant="body2" textAlign="center"><MuiLink color="inherit" underline="always" component={Link} to="/login">Already have account? Login</MuiLink></Typography>
         </AuthCard>
       ) : (
         <AuthCard title="Verify email" sub={`Code sent to ${form.email} — enter it to create your account.`} onSubmit={verifyAndCreate}>
@@ -112,11 +111,11 @@ export default function Register() {
           <TextField label="6-digit code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
             fullWidth required autoFocus inputMode="numeric" autoComplete="one-time-code"
             sx={{ '& input': { letterSpacing: 8, textAlign: 'center', fontSize: 22, fontWeight: 700 } }} placeholder="••••••" />
-          <Button type="submit" variant="contained" size="large" disabled={busy || otp.length < 4}
+          <Button type="submit" variant="contained" size="large" disabled={busy || otp.length !== 6}
             sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 48 }}>
             {busy ? 'Verifying…' : 'Verify & Create Account'}
           </Button>
-          <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Box display="flex" flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center">
             <Button onClick={() => { setStep(1); setOtp(''); setErr(''); }} disabled={busy}>← Edit details</Button>
             <Button onClick={resend} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}</Button>
           </Box>

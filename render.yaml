@@ -3,18 +3,30 @@
 # Secrets (JWT, Razorpay, Mongo) are set in the Render dashboard, never in this file.
 services:
   - type: web
-    name: easycart-server
+    name: easycart-api
+    plan: free
+    region: singapore
     runtime: node
     rootDir: apps/server
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev --workspaces=false && npm run build
     startCommand: npm start
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: off
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 10000
+      - key: NODE_VERSION
+        value: "22"
+      - key: EMAIL_PROVIDER
+        value: gmail_api
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: GMAIL_SENDER_EMAIL
+        sync: false
       - key: MONGODB_URI
         sync: false # Atlas connection string (Dashboard -> Environment)
       - key: JWT_SECRET
@@ -26,9 +38,9 @@ services:
       - key: JWT_REFRESH_EXPIRES_IN
         value: 30d
       - key: RAZORPAY_KEY_ID
-        sync: false # rzp_live_... (Dashboard -> Settings -> API Keys, LIVE mode)
+        sync: false # Use test credentials until live payments are approved.
       - key: RAZORPAY_KEY_SECRET
-        sync: false # live secret
+        sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false # secret you set when creating the webhook
       - key: PLATFORM_FEE_PERCENT
@@ -38,9 +50,9 @@ services:
       - key: APP_DEEP_SCHEME
         value: easycart
       - key: CLIENT_URL
-        value: https://easycart-demo-dev.netlify.app
+        value: https://simplecart.me
       - key: CORS_ORIGIN
-        value: https://easycart-demo-dev.netlify.app
+        value: https://simplecart.me,https://www.simplecart.me,https://admin.simplecart.me,https://restaurent.simplecart.me
       - key: RATE_LIMIT_MAX
         value: 300
       - key: RATE_LIMIT_WINDOW

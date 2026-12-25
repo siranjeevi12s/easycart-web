@@ -110,7 +110,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </IconButton>
             <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
               <MenuItem disabled>{admin?.email || 'admin'}</MenuItem>
-              <MenuItem component="a" href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</MenuItem>
+              <MenuItem component="a" href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</MenuItem>
+              <MenuItem component="a" href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms and Conditions</MenuItem>
               <MenuItem onClick={logout}><LogoutIcon fontSize="small" sx={{ mr: 1 }} /> Logout</MenuItem>
             </Menu>
           </Toolbar>
@@ -119,15 +120,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {children}
         </Container>
         <Box sx={{ py: 3, borderTop: 1, borderColor: 'divider' }}>
-          <Container maxWidth="xl" sx={{ px: 2, display: 'flex', justifyContent: 'center', gap: 3, flexWrap: 'wrap' }}>
-            <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' }, mr: 2 }}>
-              <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
-            </Box>
-            <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-              <a href="https://easycart-demo-dev.netlify.app/privacy-policy" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
+          <Container maxWidth="xl" sx={{ px: 2, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, flexWrap: 'wrap', overflowWrap: 'anywhere', '& a': { color: 'inherit' } }}>
+            <Box sx={{ color: 'text.secondary', fontSize: '0.875rem', display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1, '& a': { textDecoration: 'underline' } }}>
+              <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+              <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-              Contact: siranjeevi12stech@simplecart.me
+              <a href="mailto:siranjeevi12stech@simplecart.me">siranjeevi12stech@simplecart.me</a>
             </Typography>
           </Container>
         </Box>

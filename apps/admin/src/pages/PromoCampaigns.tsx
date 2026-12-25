@@ -1,3 +1,4 @@
+import { records, fmtINR, fmtDay } from '../hooks';
 import { useEffect, useState } from 'react';
 import { Box, Button, Chip, FormControl, InputLabel, MenuItem, Select, Stack, Typography } from '@mui/material';
 import { api, getApiErrorMessage, type Page } from '../services/api';
@@ -23,8 +24,8 @@ export default function PromoCampaigns() {
       const params: any = { page: p, limit: 20 };
       if (f !== 'all') params.status = f;
       const { data } = await api.get<Page<any>>('/promos/admin/campaigns', { params });
-      setPage(data);
-      setPg(data.page);
+      setPage({ ...data, data: records(data?.data), page: data?.page || 1, total: data?.total ?? 0, limit: data?.limit || 20 });
+      setPg(data?.page || 1);
     } catch (e) {
       setError(getApiErrorMessage(e));
     } finally {
@@ -62,6 +63,11 @@ export default function PromoCampaigns() {
   const openDetail = async (id: string) => {
     try {
       const { data } = await api.get(`/promos/admin/campaigns/${id}`);
+      if (!data?.campaign) {
+        setDetail(null);
+        setError('Campaign details unavailable.');
+        return;
+      }
       setDetail(data);
     } catch (e) {
       setError(getApiErrorMessage(e));
@@ -86,13 +92,13 @@ export default function PromoCampaigns() {
         <DataTable
           cols={[
             { key: 'rest', label: 'Restaurant', render: (c) => <b>{c.restaurantId?.name || '—'}</b> },
-            { key: 'pkg', label: 'Package', value: (c) => `${c.snapshot?.name} • ₹${c.snapshot?.price}` },
+            { key: 'pkg', label: 'Package', value: (c) => `${c.snapshot?.name || 'Unnamed package'} • ${fmtINR(c.snapshot?.price)}` },
             {
               key: 'perf', label: 'Views / Clicks', value: (c) => `${c.metrics?.impressions || 0} / ${c.metrics?.clicks || 0}`,
             },
             {
               key: 'dates', label: 'Window', value: (c) => c.schedule?.startDate
-                ? `${new Date(c.schedule.startDate).toLocaleDateString()} → ${c.schedule?.endDate ? new Date(c.schedule.endDate).toLocaleDateString() : ''}`
+                ? `${fmtDay(c.schedule.startDate)} → ${c.schedule?.endDate ? fmtDay(c.schedule.endDate) : ''}`
                 : '—',
             },
             { key: 'status', label: 'Status', render: (c) => <StatusChip status={c.status} /> },
@@ -123,16 +129,16 @@ export default function PromoCampaigns() {
       {detail && (
         <Box sx={{ mt: 2, border: 1, borderColor: 'divider', borderRadius: 3, p: 2.5 }}>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1, flexWrap: 'wrap' }}>
-            <Typography fontWeight={800} sx={{ flex: 1 }}>{detail.campaign.restaurantId?.name} — {detail.campaign.snapshot?.name}</Typography>
+            <Typography fontWeight={800} sx={{ flex: 1 }}>{detail.campaign.restaurantId?.name || 'Unnamed restaurant'} — {detail.campaign.snapshot?.name || 'Unnamed package'}</Typography>
             <StatusChip status={detail.campaign.status} />
             <Button size="small" onClick={() => setDetail(null)}>Close</Button>
           </Stack>
           {!!detail.campaign.offerText && <Typography sx={{ mb: 1 }}>“{detail.campaign.offerText}”</Typography>}
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mb: 1 }}>
-            <Chip label={`${detail.analytics.impressions} views`} size="small" />
-            <Chip label={`${detail.analytics.clicks} clicks`} size="small" />
-            <Chip label={`${((detail.analytics.ctr || 0) * 100).toFixed(1)}% CTR`} size="small" />
-            <Chip label={`${detail.analytics.attributedOrders} orders • ₹${detail.analytics.attributedRevenue}`} size="small" color="success" />
+            <Chip label={`${detail.analytics?.impressions ?? '—'} views`} size="small" />
+            <Chip label={`${detail.analytics?.clicks ?? '—'} clicks`} size="small" />
+            <Chip label={`${detail.analytics?.ctr == null ? '—' : (detail.analytics.ctr * 100).toFixed(1) + '%'} CTR`} size="small" />
+            <Chip label={`${detail.analytics?.attributedOrders ?? '—'} orders • ${fmtINR(detail.analytics?.attributedRevenue)}`} size="small" color="success" />
           </Stack>
           {['active', 'paused'].includes(detail.campaign.status) && (
             <Button size="small" variant="outlined" color="warning" onClick={() => togglePause(detail.campaign)}>

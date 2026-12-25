@@ -1,3 +1,4 @@
+import { records } from '../hooks';
 import { useState } from 'react';
 import { Box, Button, Chip, Drawer, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
@@ -57,7 +58,7 @@ export default function Orders() {
       {list.isLoading ? <LoadingSkeleton /> : list.isError ? <ErrorState message="Failed to load orders." onRetry={list.refetch} /> : (
         <DataTable
           cols={[
-            { key: 'num', label: 'Order', value: (o: any) => <b>{o.orderNumber}</b> },
+            { key: 'num', label: 'Order', value: (o: any) => <b>{o.orderNumber || '—'}</b> },
             { key: 'cust', label: 'Customer', value: (o: any) => o.customerId?.email || '—' },
             { key: 'rest', label: 'Restaurant', value: (o: any) => o.restaurantId?.name || '—' },
             { key: 'date', label: 'Date', value: (o: any) => fmtDate(o.createdAt) },
@@ -79,15 +80,16 @@ export default function Orders() {
       <Drawer anchor="right" open={!!detail} onClose={() => setDetail(null)} PaperProps={{ sx: { width: { xs: '92vw', sm: 460 } } }}>
         {detail && (
           <Box sx={{ p: 3 }}>
-            <Typography variant="h6" fontWeight={700}>{detail.orderNumber}</Typography>
+            <Typography variant="h6" fontWeight={700}>{detail.orderNumber || 'Order number unavailable'}</Typography>
             <Typography color="text.secondary" variant="body2">{fmtDate(detail.createdAt)} • {detail.customerId?.email}</Typography>
             <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
               <StatusChip status={detail.paymentStatus} />
               <StatusChip status={detail.orderStatus} />
             </Box>
             <Typography fontWeight={700} sx={{ mt: 3, mb: 1 }}>Items</Typography>
-            {(detail.items || []).map((it: any, i: number) => (
-              <Typography key={i} variant="body2">{it.quantity} × {it.name} @ ₹{it.price} = ₹{it.subtotal}</Typography>
+            {!records(detail.items).length && <Typography>Item details unavailable</Typography>}
+            {records(detail.items).map((it: any, i: number) => (
+              <Typography key={i} variant="body2">{it.quantity ?? '—'} × {it.name || 'Unnamed item'} @ {fmtINR(it.price)} = {fmtINR(it.subtotal)}</Typography>
             ))}
             <Typography fontWeight={800} sx={{ mt: 2 }}>Sub ₹{detail.subtotal} + Tax ₹{detail.tax} = ₹{detail.totalAmount}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

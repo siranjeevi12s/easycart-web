@@ -1,3 +1,4 @@
+import { records, fmtINR } from '../hooks';
 import { useEffect, useState } from 'react';
 import { Box, Button, Chip, Drawer, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -45,16 +46,16 @@ export default function Customers() {
       {list.isLoading ? <LoadingSkeleton /> : list.isError ? <ErrorState message="Failed to load customers." onRetry={list.refetch} /> : (
         <DataTable
           cols={[
-            { key: 'name', label: 'Name', value: (u: any) => <b>{u.name}</b> },
+            { key: 'name', label: 'Name', value: (u: any) => <b>{u.name || '—'}</b> },
             { key: 'email', label: 'Email', value: (u: any) => u.email },
             { key: 'phone', label: 'Phone', value: (u: any) => u.phone || '—' },
             { key: 'created', label: 'Registered', value: (u: any) => fmtDate(u.createdAt) },
-            { key: 'status', label: 'Status', render: (u: any) => <StatusChip status={u.isSuspended ? 'suspended' : 'Active'} /> },
+            { key: 'status', label: 'Status', render: (u: any) => <StatusChip status={u.isSuspended == null ? 'Unknown' : u.isSuspended ? 'suspended' : 'Active'} /> },
             {
               key: 'actions', label: 'Actions', render: (u: any) => (
                 <Box sx={{ display: 'flex', gap: 1 }}>
                   <Button size="small" variant="outlined" onClick={() => setDetail(u)}>View</Button>
-                  <Button size="small" variant="outlined" color={u.isSuspended ? 'success' : 'error'} onClick={() => setSuspendTarget(u)}>
+                  <Button size="small" variant="outlined" disabled={u.isSuspended == null} color={u.isSuspended ? 'success' : 'error'} onClick={() => setSuspendTarget(u)}>
                     {u.isSuspended ? 'Reactivate' : 'Suspend'}
                   </Button>
                 </Box>
@@ -78,7 +79,7 @@ export default function Customers() {
             <Typography variant="h6" fontWeight={700}>{detail.name}</Typography>
             <Typography color="text.secondary" variant="body2">{detail.email} • {detail.phone || 'no phone'}</Typography>
             <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
-              <StatusChip status={detail.isSuspended ? 'suspended' : 'Active'} />
+              <StatusChip status={detail.isSuspended == null ? 'Unknown' : detail.isSuspended ? 'suspended' : 'Active'} />
               <Chip size="small" label={`Registered ${fmtDate(detail.createdAt)}`} />
             </Box>
             <Typography fontWeight={700} sx={{ mt: 3, mb: 1 }}>Order history</Typography>
@@ -112,7 +113,7 @@ function CustomerOrders({ id }: { id: string }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {data.map((o: any) => (
         <Box key={o._id} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', justifyContent: 'space-between' }}>
-          <Typography variant="body2"><b>{o.orderNumber}</b> • ₹{o.totalAmount}</Typography>
+          <Typography variant="body2"><b>{o.orderNumber || '—'}</b> • {fmtINR(o.totalAmount)}</Typography>
           <StatusChip status={o.orderStatus} />
         </Box>
       ))}
@@ -129,7 +130,7 @@ function useAdminOrdersFor(id: string) {
       try {
         // No customer-scoped admin endpoint; filter the admin list page
         const res = await api.get('/admin/orders', { params: { limit: 100 } });
-        if (live) setData((res.data.data || []).filter((o: any) => String(o.customerId?._id || o.customerId) === String(id)).slice(0, 20));
+        if (live) setData(records(res.data?.data).filter((o: any) => String(o.customerId?._id || o.customerId) === String(id)).slice(0, 20));
       } catch {
         if (live) setData([]);
       } finally {

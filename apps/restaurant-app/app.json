@@ -25,8 +25,8 @@
       "bundler": "metro"
     },
     "extra": {
-      "apiUrl": "https://easycart-web-production.up.railway.app",
-      "privacyPolicyUrl": "https://easycart-demo-dev.netlify.app/privacy-policy",
+      "apiUrl": "https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net",
+      "privacyPolicyUrl": "https://restaurent.simplecart.me/privacy-policy",
       "eas": {
         "projectId": "92662440-9d0e-4b68-b027-a77742928d77"
       }

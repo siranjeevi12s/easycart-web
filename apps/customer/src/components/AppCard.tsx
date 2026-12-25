@@ -17,15 +17,15 @@ export function AppCard({ children, onPress, padded = true, outlined = false, st
   const theme = useTheme();
   return (
     <PaperCard
-      mode={outlined ? 'outlined' : 'elevated'}
+      mode="outlined"
       onPress={onPress}
       style={[
-        { borderRadius: 18, marginBottom: 12, backgroundColor: theme.colors.surface },
+        { borderRadius: 18, borderColor: outlined ? theme.colors.outline : theme.colors.outlineVariant, marginBottom: 14, backgroundColor: theme.colors.surface },
         style,
       ]}
       accessibilityLabel={accessibilityLabel}
     >
-      <PaperCard.Content style={padded ? { padding: 14 } : { padding: 0 }}>{children}</PaperCard.Content>
+      <PaperCard.Content style={padded ? { padding: 16 } : { padding: 0 }}>{children}</PaperCard.Content>
     </PaperCard>
   );
 }

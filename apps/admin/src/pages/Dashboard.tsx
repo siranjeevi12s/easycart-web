@@ -1,3 +1,4 @@
+import { records } from '../hooks';
 import { useState } from 'react';
 import { Box, Grid, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -26,16 +27,16 @@ export default function Dashboard() {
     <Box>
       <PageHeader title="Dashboard" sub="Live platform overview — every figure from the backend. Click charts to drill in." />
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={6} md={3}><StatCard value={data.customers} label={`Customers (${data.activeCustomers} active)`} /></Grid>
+        <Grid item xs={6} md={3}><StatCard value={data.customers} label={data.activeCustomers == null ? 'Customers' : `Customers (${data.activeCustomers ?? '—'} active)`} /></Grid>
         <Grid item xs={6} md={3}><StatCard value={data.owners} label="Restaurant owners" /></Grid>
-        <Grid item xs={6} md={3}><StatCard value={data.restaurants} label={`Restaurants (${data.activeRestaurants} live)`} /></Grid>
+        <Grid item xs={6} md={3}><StatCard value={data.restaurants} label={data.activeRestaurants == null ? 'Restaurants' : `Restaurants (${data.activeRestaurants ?? '—'} live)`} /></Grid>
         <Grid item xs={6} md={3}><StatCard value={data.pendingApprovals} label="Pending approvals" highlight={data.pendingApprovals > 0} /></Grid>
-        <Grid item xs={6} md={3}><StatCard value={data.orders} label={`Orders (${data.openOrders} awaiting action)`} /></Grid>
+        <Grid item xs={6} md={3}><StatCard value={data.orders} label={data.openOrders == null ? 'Orders' : `Orders (${data.openOrders ?? '—'} awaiting action)`} /></Grid>
         <Grid item xs={6} md={3}><StatCard value={fmtINR(data.gmv)} label="Gross order value" /></Grid>
         <Grid item xs={6} md={3}><StatCard value={fmtINR(data.platformFees)} label="Platform revenue" /></Grid>
         <Grid item xs={6} md={3}>
           <Link to="/approvals" style={{ textDecoration: 'none' }}>
-            <StatCard value={`${data.pendingApprovals}`} label="Review approvals →" highlight={data.pendingApprovals > 0} />
+            <StatCard value={data.pendingApprovals} label="Review approvals →" highlight={data.pendingApprovals > 0} />
           </Link>
         </Grid>
       </Grid>
@@ -56,7 +57,7 @@ export default function Dashboard() {
               onChange={setFlowSeries}
             />
             <ResponsiveContainer width="100%" height="68%">
-              <AreaChart data={data.ordersByDay}>
+              <AreaChart data={records(data.ordersByDay)}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" tick={{ fontSize: 10 }} minTickGap={20} />
                 <YAxis yAxisId="l" tick={{ fontSize: 10 }} />
@@ -82,7 +83,7 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height="78%">
               <PieChart>
                 <Pie
-                  data={data.statusDist}
+                  data={records(data.statusDist)}
                   dataKey="count"
                   nameKey="status"
                   outerRadius={90}
@@ -94,7 +95,7 @@ export default function Dashboard() {
                   style={{ cursor: 'pointer', outline: 'none' }}
                   animationDuration={400}
                 >
-                  {data.statusDist.map((_: any, i: number) => (
+                  {records(data.statusDist).map((_: any, i: number) => (
                     <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} opacity={pieActive === undefined || pieActive === i ? 1 : 0.4} />
                   ))}
                 </Pie>
@@ -107,7 +108,7 @@ export default function Dashboard() {
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, p: 2, height: 300 }}>
             <b>Top restaurants by GMV</b>
             <ResponsiveContainer width="100%" height="88%">
-              <BarChart data={data.topRestaurants} layout="vertical">
+              <BarChart data={records(data.topRestaurants)} layout="vertical">
                 <XAxis type="number" tick={{ fontSize: 10 }} />
                 <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 10 }} />
                 <Tooltip content={<ChartTooltip />} />
@@ -138,7 +139,7 @@ export default function Dashboard() {
               onChange={setRegSeries}
             />
             <ResponsiveContainer width="100%" height="66%">
-              <BarChart data={mergeRegs(data.customerRegsByDay, data.restaurantRegsByDay)}>
+              <BarChart data={mergeRegs(records(data.customerRegsByDay), records(data.restaurantRegsByDay))}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" tick={{ fontSize: 10 }} minTickGap={20} />
                 <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />

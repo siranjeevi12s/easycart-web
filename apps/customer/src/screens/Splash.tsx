@@ -26,7 +26,7 @@ export default function Splash({ navigation }: any) {
         EasyCart
       </AppText>
       <AppText variant="body" tone="onPrimary" style={{ marginTop: 8, textAlign: 'center', opacity: 0.9 }}>
-        Order before you arrive. Pick up without waiting.
+        Explore menus. Save your favourites.
       </AppText>
     </View>
   );

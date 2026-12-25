@@ -17,8 +17,8 @@ export function Screen({ children, padded = true, topPad = 16, style }: Props) {
   return (
     <View
       style={[
-        { flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + topPad },
-        padded && { paddingHorizontal: 16 },
+        { flex: 1, backgroundColor: theme.colors.background, paddingTop: topPad + insets.top },
+        padded && { paddingHorizontal: 18, width: '100%', maxWidth: 780, alignSelf: 'center' },
         style,
       ]}
     >

@@ -2,7 +2,7 @@ import axios from 'axios';
 
 /**
  * Production-ready API layer.
- * - baseURL from VITE_API_URL (Netlify/Railway), fallback to relative /api
+ * - baseURL from VITE_API_URL (Netlify/Render), fallback to relative /api
  *   so the Netlify `_redirects` / proxy rule keeps working.
  * - Single-flight refresh-on-401, safe sign-out, no redirect loops.
  * - Central friendly error formatter so every page shows the same message.
@@ -13,7 +13,7 @@ const API_BASE =
 
 export const api = axios.create({
   baseURL: API_BASE,
-  timeout: 20000,
+  timeout: 120000,
   withCredentials: false, // tokens are Bearer, never cookies — avoids CSRF surface
   headers: { 'Content-Type': 'application/json' },
 });
@@ -131,7 +131,7 @@ async function refreshAccessToken(): Promise<string | null> {
         const { data } = await axios.post(
           `${API_BASE}/auth/refresh-token`,
           { refreshToken: rt },
-          { timeout: 15000, withCredentials: false }
+          { timeout: 120000, withCredentials: false }
         );
         if (!data?.token) return null;
         saveSession(data.token, data.refreshToken);

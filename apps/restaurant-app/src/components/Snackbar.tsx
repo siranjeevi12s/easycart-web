@@ -23,7 +23,7 @@ export function SnackProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{ show }}>
       {children}
-      <PaperSnackbar key={key} visible={visible} onDismiss={() => setVisible(false)} duration={2200} action={{ label: 'OK', onPress: () => setVisible(false) }}>
+      <PaperSnackbar key={key} visible={visible} onDismiss={() => setVisible(false)} duration={4200} action={{ label: 'OK', onPress: () => setVisible(false) }}>
         {msg}
       </PaperSnackbar>
     </Ctx.Provider>

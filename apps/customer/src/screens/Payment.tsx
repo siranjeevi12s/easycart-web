@@ -136,7 +136,7 @@ export default function PaymentScreen({ route, navigation }: any) {
   if (!checkoutUrl || !batchIds.length) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: theme.colors.background }}>
-        <EmptyState icon="alert-circle" message="Invalid payment session." />
+        <EmptyState icon="alert-circle" message="This payment link is unavailable" hint="Go back and check your payment status before trying again." />
       </View>
     );
   }
@@ -154,12 +154,12 @@ export default function PaymentScreen({ route, navigation }: any) {
       {failed ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <AppText variant="heading" style={{ marginBottom: 8 }}>
-            Payment not completed
+            Payment not confirmed
           </AppText>
           <AppText variant="body" tone="muted" style={{ textAlign: 'center' }}>
             {failed}
           </AppText>
-          <AppButton title="Retry payment" onPress={() => { setFailed(null); webRef.current?.reload(); }} style={{ marginTop: 16, minWidth: 200 }} />
+          <AppButton title="Reopen checkout" onPress={() => { setFailed(null); webRef.current?.reload(); }} style={{ marginTop: 16, minWidth: 200 }} />
           <AppButton title="Back to checkout" variant="outline" onPress={() => navigation.goBack()} style={{ marginTop: 8, minWidth: 200 }} />
         </View>
       ) : (

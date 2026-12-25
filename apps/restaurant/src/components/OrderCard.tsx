@@ -1,3 +1,4 @@
+import { fmtDate, fmtINR } from '../display';
 import { useState } from 'react';
 import { Box, Button, Card, CardContent, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -19,31 +20,34 @@ interface Props {
 export default function OrderCard({ order: o, onStatus, onPickup, onCancel, cancellingId, showRestaurant = false }: Props) {
   const theme = useTheme();
   const [code, setCode] = useState('');
+  if (!o?._id) return null;
+  const items = Array.isArray(o.items) ? o.items.filter(Boolean) : [];
   const edge = o.orderStatus === 'PAID' ? brand.primary : o.orderStatus === 'READY' ? '#218653' : '#E6A21A';
 
   return (
-    <Card variant="outlined" sx={{ borderLeft: `4px solid ${edge}` }}>
+    <Card variant="outlined" sx={{ height: '100%', overflowWrap: 'anywhere', borderLeft: `4px solid ${edge}` }}>
       <CardContent>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+        <Stack useFlexGap flexWrap="wrap" direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
           <Typography fontWeight={700}>
-            {o.orderNumber}
-            {showRestaurant && <> — {typeof o.restaurantId === 'object' ? o.restaurantId.name : o.restaurantId}</>}
+            {o.orderNumber || 'Order number unavailable'}
+            {showRestaurant && <> — {o.restaurantId?.name || 'Restaurant unavailable'}</>}
           </Typography>
-          <StatusChip status={`${o.orderStatus} • ${o.paymentStatus}`} kind={o.orderStatus === 'READY' || o.orderStatus === 'PAID' ? 'success' : o.orderStatus === 'CANCELLED' ? 'error' : 'warning'} />
+          <StatusChip status={[o.orderStatus || 'Unknown', o.paymentStatus].filter(Boolean).join(' • ')} kind={o.orderStatus === 'READY' || o.orderStatus === 'PAID' ? 'success' : o.orderStatus === 'CANCELLED' ? 'error' : 'warning'} />
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {new Date(o.createdAt).toLocaleString()} • ₹{o.totalAmount}
-          {o.subtotal !== undefined && <> (sub ₹{o.subtotal} + tax ₹{o.tax})</>} • {o.paymentStatus}
+          {o.createdAt && fmtDate(o.createdAt) !== '—' && <>{fmtDate(o.createdAt)} • </>}Total {fmtINR(o.totalAmount)}
+          {o.subtotal != null && <> (sub {fmtINR(o.subtotal)} + tax {fmtINR(o.tax)})</>}
         </Typography>
         <Box sx={{ mt: 1 }}>
-          {o.items.map((it: any) => (
-            <Typography key={it.name} variant="body2">
-              {it.quantity} × {it.name} @ ₹{it.price}
-              {it.subtotal !== undefined && <> = ₹{it.subtotal}</>}
+          {!items.length && <Typography variant="body2">Item details unavailable</Typography>}
+          {items.map((it: any, index: number) => (
+            <Typography key={it._id ?? index} variant="body2">
+              {it.quantity ?? '—'} × {it.name || 'Unnamed item'} @ {fmtINR(it.price)}
+              {it.subtotal != null && <> = {fmtINR(it.subtotal)}</>}
             </Typography>
           ))}
         </Box>
-        <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', rowGap: 1 }}>
+        <Stack useFlexGap direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', rowGap: 1 }}>
           {o.orderStatus === 'PAID' && (
             <Button variant="contained" onClick={() => onStatus(o._id, 'ACCEPTED')} sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 40 }}>
               Accept
@@ -75,7 +79,7 @@ export default function OrderCard({ order: o, onStatus, onPickup, onCancel, canc
                 sx={{ flex: 1, minWidth: 160 }}
                 aria-label="Pickup code"
               />
-              <Button variant="contained" color="success" onClick={() => { onPickup(o._id, code.trim()); setCode(''); }} sx={{ minHeight: 40 }}>
+              <Button variant="contained" color="success" disabled={!code.trim()} onClick={() => { onPickup(o._id, code.trim()); setCode(''); }} sx={{ minHeight: 40 }}>
                 Verify & Picked Up
               </Button>
             </Box>

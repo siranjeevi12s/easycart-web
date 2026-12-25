@@ -1,3 +1,4 @@
+import { ErrorBox } from '../components/ErrorBox';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, RefreshControl, View } from 'react-native';
 import { ActivityIndicator, useTheme } from 'react-native-paper';
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const theme = useTheme();
   const { user } = useContext(AuthContext);
   const { show } = useSnackbar();
+  const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,14 +28,16 @@ export default function Dashboard() {
   const fetchOrders = useCallback(async () => {
     try {
       const { data } = await api.get('/orders');
-      setOrders(data);
+      if (!Array.isArray(data)) throw new Error();
+      setOrders(data.filter(o => o?._id));
+      setFailed(false);
     } catch (e: any) {
-      if (!loading) show(e.response?.data?.message || 'Failed to load orders');
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [loading, show]);
+  }, []);
 
   useEffect(() => {
     fetchOrders();
@@ -42,8 +46,10 @@ export default function Dashboard() {
   // Real-time: join each owned restaurant room, refetch + alert on new orders
   useEffect(() => {
     let socket: any;
+    let closed = false;
     (async () => {
       const token = await AsyncStorage.getItem('token');
+      if (closed) return;
       socket = io(BASE_URL, { auth: { token }, transports: ['websocket', 'polling'] });
       try {
         const { data } = await api.get('/restaurants/my');
@@ -59,7 +65,7 @@ export default function Dashboard() {
         if (order.orderStatus === 'CANCELLED') show(`Order ${order.orderNumber} cancelled`);
       });
     })();
-    return () => { socket?.disconnect(); };
+    return () => { closed = true; socket?.disconnect(); };
   }, [fetchOrders, show]);
 
   const act = async (id: string, status: string) => {
@@ -119,31 +125,32 @@ export default function Dashboard() {
     preparing: orders.filter((o) => ['ACCEPTED', 'PREPARING'].includes(o.orderStatus)).length,
     ready: orders.filter((o) => o.orderStatus === 'READY').length,
   };
-  const active = orders.filter((o) => !['PICKED_UP', 'CANCELLED'].includes(o.orderStatus)).slice(0, 6);
+  const active = orders.filter((o) => ['PAID', 'ACCEPTED', 'PREPARING', 'READY'].includes(o.orderStatus)).slice(0, 6);
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchOrders(); }} />}>
       <View>
-        <AppText variant="title">Good day, {user?.name?.split(' ')[0] || 'Chef'} 👋</AppText>
+        <AppText variant="title">Kitchen overview</AppText>
         <AppText variant="body" tone="muted" style={{ marginBottom: 16 }}>
-          Orders before they arrive — prepare, mark READY, instant pickup.
+          Accept paid orders, then mark each meal ready for pickup.
         </AppText>
 
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-          <AppCard style={{ flex: 1 }}><AppText variant="display" tone="primary">{stats.fresh}</AppText><AppText variant="caption" tone="muted">New Paid</AppText></AppCard>
-          <AppCard style={{ flex: 1 }}><AppText variant="display">{stats.preparing}</AppText><AppText variant="caption" tone="muted">Preparing</AppText></AppCard>
-          <AppCard style={{ flex: 1 }}><AppText variant="display" tone="success">{stats.ready}</AppText><AppText variant="caption" tone="muted">Ready</AppText></AppCard>
+        {failed && <ErrorBox message="Couldn’t refresh orders" detail="Counts may be out of date." onRetry={fetchOrders} />}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+          <AppCard style={{ flex: 1, minWidth: 96 }}><AppText variant="display" tone="primary">{failed ? '—' : stats.fresh}</AppText><AppText variant="caption" tone="muted">New</AppText></AppCard>
+          <AppCard style={{ flex: 1, minWidth: 96 }}><AppText variant="display">{failed ? '—' : stats.preparing}</AppText><AppText variant="caption" tone="muted">Preparing</AppText></AppCard>
+          <AppCard style={{ flex: 1, minWidth: 96 }}><AppText variant="display" tone="success">{failed ? '—' : stats.ready}</AppText><AppText variant="caption" tone="muted">Ready</AppText></AppCard>
         </View>
 
-        <AppText variant="heading" style={{ marginTop: 12, marginBottom: 8 }}>Active Orders</AppText>
-        {active.length === 0 && (
+        <AppText variant="heading" style={{ marginTop: 12, marginBottom: 8 }}>Latest active orders</AppText>
+        {!failed && active.length === 0 && (
           <EmptyState icon="receipt-text-outline" message="No active orders" hint="New pre-paid orders will appear here instantly." />
         )}
         {active.map((o) => (
           <OrderCard key={o._id} order={o} onStatus={act} onPickup={pickup} onCancel={cancel} onScanRequest={setScanTarget} cancellingId={cancellingId} />
         ))}
         <AppText variant="caption" tone="muted" style={{ marginTop: 8, marginBottom: 8 }}>
-          Workflow: PAID → ACCEPT → PREPARING → READY → PICKED_UP (code verified). Pull down to refresh.
+          Pull down to refresh. Open Orders to see the full queue.
         </AppText>
       </View>
       <QRScanner

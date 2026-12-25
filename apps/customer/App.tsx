@@ -1,3 +1,4 @@
+import { StatusBar } from 'react-native';
 import { useEffect, useState, useRef } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -19,8 +20,9 @@ import RegisterScreen from './src/screens/Register';
 import HomeScreen from './src/screens/Home';
 import RestaurantScreen from './src/screens/Restaurant';
 import CartScreen from './src/screens/Cart';
-import CheckoutScreen from './src/screens/Checkout';
-import PaymentScreen from './src/screens/Payment';
+import { Screen } from './src/components/Screen';
+import { EmptyState } from './src/components/EmptyState';
+import { AppButton } from './src/components/AppButton';
 import OrderTrackingScreen from './src/screens/OrderTracking';
 import OrderHistoryScreen from './src/screens/OrderHistory';
 import ProfileScreen from './src/screens/Profile';
@@ -29,6 +31,15 @@ import { AuthContext, CartContext } from './src/context/AppContext';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+function CheckoutPaused({ navigation }: { navigation: any }) {
+  return (
+    <Screen>
+      <EmptyState icon="cart-outline" message="Checkout is paused" hint="You can still edit your cart. No order will be placed or payment taken." />
+      <AppButton title="View cart" onPress={() => navigation.navigate('Main', { screen: 'Cart' })} />
+    </Screen>
+  );
+}
 
 const TAB_ICONS: Record<string, string> = {
   Home: 'home',
@@ -43,10 +54,18 @@ function Tabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.primary,
+        tabBarActiveTintColor: theme.colors.onSurface,
+        tabBarHideOnKeyboard: true,
+        tabBarLabelPosition: 'below-icon',
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
         tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outline },
-        tabBarIcon: ({ color, size }) => <Icon source={TAB_ICONS[route.name] || 'circle'} size={size} color={color} />,
+        tabBarIcon: ({ color, focused }) => (
+          <View style={{ width: 44, height: 28, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: focused ? theme.colors.primary : 'transparent' }}>
+            <Icon source={TAB_ICONS[route.name] || 'circle'} size={21} color={focused ? theme.colors.onPrimary : color} />
+          </View>
+        ),
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
@@ -73,16 +92,17 @@ function InnerApp() {
     (async () => {
       const token = await AsyncStorage.getItem('token');
       const u = await AsyncStorage.getItem('user');
-      if (token && u) setUser(JSON.parse(u));
+      if (token && u) {
+        try { setUser(JSON.parse(u)); } catch { setUser(null); }
+      }
       try {
         const saved = await AsyncStorage.getItem(CART_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.items)) setCart(parsed);
+          if (parsed && Array.isArray(parsed.items)) setCart({ ...parsed, items: parsed.items.filter((i: any) => i?._id && i.name && Number.isFinite(i.price) && Number.isInteger(i.quantity) && i.quantity > 0) });
         }
       } catch {}
-      setLoading(false);
-    })();
+    })().catch(() => setUser(null)).finally(() => setLoading(false));
   }, []);
 
   // Persist cart across sessions (restored above on boot)
@@ -150,6 +170,7 @@ function InnerApp() {
   return (
     <AuthContext.Provider value={{ user, setUser }}>
       <CartContext.Provider value={{ cart, addToCart, clearCart, setCart }}>
+        <StatusBar barStyle={navTheme.dark ? "light-content" : "dark-content"} />
         <NavigationContainer ref={navigationRef} theme={navTheme}>
           {readyNoti && (
             <TouchableOpacity
@@ -179,10 +200,10 @@ function InnerApp() {
               <>
                 <Stack.Screen name="Main" component={Tabs} />
                 <Stack.Screen name="Restaurant" component={RestaurantScreen} options={{ headerShown: true, title: 'Menu' }} />
-                <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ headerShown: true, title: 'Checkout' }} />
-                <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: true, title: 'Secure Payment' }} />
+                <Stack.Screen name="Checkout" component={CheckoutPaused} options={{ headerShown: true, title: 'Checkout' }} />
+                <Stack.Screen name="Payment" component={CheckoutPaused} options={{ headerShown: true, title: 'Secure Payment' }} />
                 <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} options={{ headerShown: true, title: 'Track Order' }} />
-                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
+                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: true, title: "Privacy policy" }} />
               </>
             )}
           </Stack.Navigator>

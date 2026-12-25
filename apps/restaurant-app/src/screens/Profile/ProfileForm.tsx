@@ -17,9 +17,6 @@ interface Props {
 export function ProfileForm({ form, setForm, creating, locBusy, image, onCreate, onUseMyLocation, onChoosePhoto }: Props) {
   return (
     <View style={{ marginBottom: 16 }}>
-      <AppText variant="subheading" tone="primary" style={{ marginBottom: 10 }}>
-        New restaurant
-      </AppText>
       <AppText variant="caption" tone="muted" style={{ marginBottom: 14 }}>
         Fields marked <AppText tone="error">*</AppText> are required.
       </AppText>

@@ -69,7 +69,7 @@ export default function PromoPay({ route, navigation }: any) {
       else throw new Error('Unexpected response');
     } catch (e: any) {
       setVerifying(false);
-      setFailed(e.response?.data?.message || 'Verification failed — if money was debited, it will auto-refund. Contact support.');
+      setFailed(e.response?.data?.message || 'We couldn’t confirm payment. If you were charged, contact support before trying again.');
     } finally {
       setVerifying(false);
     }
@@ -110,7 +110,7 @@ export default function PromoPay({ route, navigation }: any) {
   if (!checkoutUrl || !campaignId) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: theme.colors.background }}>
-        <EmptyState icon="alert-circle" message="Invalid payment session." />
+        <EmptyState icon="alert-circle" message="This payment link is unavailable" hint="Go back and check your payment status before trying again." />
       </View>
     );
   }
@@ -125,9 +125,9 @@ export default function PromoPay({ route, navigation }: any) {
       )}
       {failed ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-          <AppText variant="heading" style={{ marginBottom: 8 }}>Payment not completed</AppText>
+          <AppText variant="heading" style={{ marginBottom: 8 }}>Payment not confirmed</AppText>
           <AppText variant="body" tone="muted" style={{ textAlign: 'center' }}>{failed}</AppText>
-          <AppButton title="Retry payment" onPress={() => { setFailed(null); webRef.current?.reload(); }} style={{ marginTop: 16, minWidth: 200 }} />
+          <AppButton title="Reopen checkout" onPress={() => { setFailed(null); webRef.current?.reload(); }} style={{ marginTop: 16, minWidth: 200 }} />
           <AppButton title="Back" variant="outline" onPress={() => navigation.goBack()} style={{ marginTop: 8, minWidth: 200 }} />
         </View>
       ) : (

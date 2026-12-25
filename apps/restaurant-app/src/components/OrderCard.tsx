@@ -30,17 +30,18 @@ export function OrderCard({ order: o, onStatus, onPickup, onCancel, onScanReques
     <AppCard outlined style={{ borderLeftWidth: 4, borderLeftColor: edge }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
         <AppText variant="bodyBold" style={{ flex: 1 }}>
-          {o.orderNumber}
-          {showRestaurant && ` — ${typeof o.restaurantId === 'object' ? o.restaurantId?.name : o.restaurantId}`}
+          {o.orderNumber || 'Order'}
+          {showRestaurant && o.restaurantId?.name ? ' · ' + o.restaurantId.name : ''}
         </AppText>
-        <StatusChip status={`${o.orderStatus} • ${o.paymentStatus}`} />
+        <StatusChip status={o.orderStatus} />
       </View>
       <AppText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-        {new Date(o.createdAt).toLocaleString()} • ₹{o.totalAmount}
-        {o.subtotal !== undefined && ` (sub ₹${o.subtotal} + tax ₹${o.tax})`} • {o.paymentStatus}
+        {o.createdAt && Number.isFinite(Date.parse(o.createdAt)) ? new Date(o.createdAt).toLocaleString() : 'Time unavailable'}
+        {' · '}{o.totalAmount == null ? 'Total unavailable' : '₹' + o.totalAmount}
+        {' · '}{o.paymentStatus?.toLowerCase().replace(/_/g, ' ') || 'Payment unknown'}
       </AppText>
       <View style={{ marginTop: 8 }}>
-        {(o.items || []).map((it: any, i: number) => (
+        {(Array.isArray(o.items) ? o.items.filter(Boolean) : []).map((it: any, i: number) => (
           <AppText key={`${it.name}-${i}`} variant="body">
             {it.quantity} × {it.name} @ ₹{it.price}
             {it.subtotal !== undefined && ` = ₹${it.subtotal}`}
@@ -55,7 +56,7 @@ export function OrderCard({ order: o, onStatus, onPickup, onCancel, onScanReques
           <AppButton title="Start Preparing" compact onPress={() => onStatus(o._id, 'PREPARING')} />
         )}
         {o.orderStatus === 'PREPARING' && (
-          <AppButton title="Mark READY" compact onPress={() => onStatus(o._id, 'READY')} />
+          <AppButton title="Ready for pickup" compact onPress={() => onStatus(o._id, 'READY')} />
         )}
         {canCancelOrder(o.orderStatus) && (
           <AppButton
@@ -92,14 +93,15 @@ export function OrderCard({ order: o, onStatus, onPickup, onCancel, onScanReques
             />
           )}
           <AppTextField
-            label="Pickup code (#FD-xxxx)"
+            label="Pickup code"
             value={code}
             onChangeText={setCode}
             autoCapitalize="characters"
             placeholder="Enter #FD-xxxx"
           />
           <AppButton
-            title="Verify & Picked Up"
+            title="Confirm pickup"
+            disabled={!code.trim()}
             compact
             onPress={() => {
               onPickup(o._id, code.trim());

@@ -36,7 +36,8 @@ export default function Restaurant({ route, navigation }: any) {
     setError(false);
     try {
       const { data } = await api.get(`/restaurants/${restaurant._id}/menu`);
-      setMenu(data || []);
+      if (!Array.isArray(data)) throw new Error();
+      setMenu(data.filter(d => d?._id && d.name && d.price != null && Number.isFinite(Number(d.price))));
     } catch {
       setError(true);
     } finally {
@@ -50,10 +51,10 @@ export default function Restaurant({ route, navigation }: any) {
     getFavDishes().then((f) => setFavDishIds(f.map((d) => d.id)));
   }, [restaurant._id, loadMenu]);
 
+  const count = cart.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
   const quickAdd = (item: any, qty = 1) => {
     if (!restaurant.isOpen) return snack.show('Restaurant is closed right now');
     for (let i = 0; i < qty; i++) addToCart(restaurant._id, item, restaurant.name);
-    snack.show(`Added ${item.name} ×${qty}`);
   };
 
   const openDish = (item: any) => {
@@ -76,7 +77,7 @@ export default function Restaurant({ route, navigation }: any) {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top, padding: 16 }}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 0, padding: 16 }}>
         <ListSkeleton rows={5} />
       </View>
     );
@@ -84,14 +85,14 @@ export default function Restaurant({ route, navigation }: any) {
 
   if (error) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top, padding: 16 }}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 0, padding: 16 }}>
         <ErrorBox message="Unable to load menu" detail="Please check your connection and try again." onRetry={loadMenu} />
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 0 }}>
       {/* Cover image */}
       {restaurant.image && (
         <FoodImage
@@ -188,7 +189,7 @@ export default function Restaurant({ route, navigation }: any) {
                     <IconButton
                       icon={faved ? 'heart' : 'heart-outline'}
                       size={20}
-                      iconColor={faved ? theme.colors.error : theme.colors.outline}
+                      iconColor={faved ? theme.colors.error : theme.colors.onSurfaceVariant}
                       onPress={() => toggleDish(item)}
                       style={{ margin: 0 }}
                       accessibilityLabel={faved ? `Unsave ${item.name}` : `Save ${item.name}`}
@@ -213,7 +214,7 @@ export default function Restaurant({ route, navigation }: any) {
       {cart.items.length > 0 && (
         <PaperButton
           mode="contained"
-          onPress={() => navigation.navigate('Checkout')}
+          onPress={() => navigation.navigate('Main', { screen: 'Cart' })}
           style={{
             position: 'absolute',
             bottom: 0,
@@ -225,9 +226,9 @@ export default function Restaurant({ route, navigation }: any) {
           }}
           contentStyle={{ minHeight: 56 }}
           textColor={theme.colors.onPrimary}
-          accessibilityLabel="Go to cart"
+          accessibilityLiveRegion="polite"
         >
-          {cart.items.reduce((a: number, b: any) => a + b.quantity, 0)} items • Go to Cart →
+          {count} {count === 1 ? "item" : "items"} • View cart
         </PaperButton>
       )}
 

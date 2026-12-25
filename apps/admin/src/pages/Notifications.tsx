@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api, apiGet } from '../services/api';
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from '../components/ui';
-import { fmtDate } from '../hooks';
+import { fmtDate, fmtINR, records } from '../hooks';
 
 export default function Notifications() {
   const stats = useQuery({ queryKey: ['stats'], queryFn: apiGet.stats });
@@ -12,8 +12,8 @@ export default function Notifications() {
     queryFn: () => api.get('/admin/payments', { params: { status: 'FAILED', limit: 10 } }).then((r) => r.data),
   });
 
-  if (stats.isLoading) return <LoadingSkeleton />;
-  if (stats.isError) return <ErrorState message="Failed to load notifications." onRetry={stats.refetch} />;
+  if (stats.isLoading || failed.isLoading) return <LoadingSkeleton />;
+  if (stats.isError || !stats.data || failed.isError || !failed.data) return <ErrorState message="Failed to load notifications." onRetry={() => { stats.refetch(); failed.refetch(); }} />;
 
   const items: { kind: 'warning' | 'error' | 'info'; text: string; at?: string; link?: string; linkLabel?: string }[] = [];
   if (stats.data.pendingApprovals > 0) {
@@ -22,8 +22,8 @@ export default function Notifications() {
   if (stats.data.openOrders > 0) {
     items.push({ kind: 'info', text: `${stats.data.openOrders} orders currently in kitchen flow (paid/accepted/preparing)` });
   }
-  for (const p of failed.data?.data || []) {
-    items.push({ kind: 'error', text: `Payment failed: ${p.razorpayPaymentId || p._id} • ₹${p.amount} • ${p.restaurantId?.name || ''}`, at: p.createdAt });
+  for (const p of records(failed.data?.data)) {
+    items.push({ kind: 'error', text: `Payment failed: ${p.razorpayPaymentId || p._id} • ${fmtINR(p.amount)} • ${p.restaurantId?.name || 'Restaurant unavailable'}`, at: p.createdAt });
   }
 
   return (

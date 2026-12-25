@@ -6,7 +6,7 @@ import Orders from './pages/Orders';
 import Menu from './pages/Menu';
 import Profile from './pages/Profile';
 import Payments from './pages/Payments';
-import PrivacyPolicy from './pages/PrivacyPolicy';
+import PublicDocument from './pages/PublicDocument';
 import Layout from './components/Layout';
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -18,6 +18,8 @@ function Protected({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <Routes>
+      <Route path="/privacy-policy" element={<PublicDocument page="privacy-policy" />} />
+      <Route path="/terms-and-conditions" element={<PublicDocument page="terms-and-conditions" />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route
@@ -31,7 +33,6 @@ export default function App() {
                 <Route path="/menu" element={<Menu />} />
                 <Route path="/payments" element={<Payments />} />
                 <Route path="/profile" element={<Profile />} />
-                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               </Routes>
             </Layout>
           </Protected>

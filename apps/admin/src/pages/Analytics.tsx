@@ -1,3 +1,4 @@
+import { records } from '../hooks';
 import { useState } from 'react';
 import { Box, Grid, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -21,11 +22,11 @@ export default function Analytics() {
   if (isLoading) return <LoadingSkeleton rows={6} />;
   if (isError || !data) return <ErrorState message={getApiErrorMessage(error, 'Failed to load analytics.')} onRetry={() => refetch()} />;
 
-  const orders = sliceDays(data.ordersByDay || [], range);
+  const orders = sliceDays(records(data.ordersByDay), range);
   const regs = (() => {
     const map = new Map<string, any>();
-    for (const d of sliceDays(data.customerRegsByDay || [], range)) map.set(d.date, { date: d.date, customers: d.count, restaurants: 0 });
-    for (const d of sliceDays(data.restaurantRegsByDay || [], range)) {
+    for (const d of sliceDays(records(data.customerRegsByDay), range)) map.set(d.date, { date: d.date, customers: d.count, restaurants: 0 });
+    for (const d of sliceDays(records(data.restaurantRegsByDay), range)) {
       const cur = map.get(d.date) || { date: d.date, customers: 0, restaurants: 0 };
       cur.restaurants = d.count;
       map.set(d.date, cur);

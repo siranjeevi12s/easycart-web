@@ -6,10 +6,10 @@
 #   Admin site:       base=(root)  build=npm run build --workspace=@easycart/admin       publish=apps/admin/dist
 
 # Relative /api requests on both portals go to the
-# Railway backend. Without this every data call 404s on Netlify.
+# Azure backend. Without this every data call 404s on Netlify.
 [[redirects]]
   from = "/api/*"
-  to = "https://easycart-web-production.up.railway.app/api/:splat"
+  to = "https://easycart-api-bsbmhmhceaencqh5.indiasouthcentral-01.azurewebsites.net/api/:splat"
   status = 200
   force = true
 
@@ -20,8 +20,14 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/terms-and-conditions"
+  to = "/terms-and-conditions.html"
+  status = 200
+  force = true
+
 # React Router deep links (e.g. /orders on refresh) must serve index.html.
-# MUST stay after the /api and /privacy-policy rules.
+# MUST stay after the API and public document rules.
 [[redirects]]
   from = "/*"
   to = "/index.html"

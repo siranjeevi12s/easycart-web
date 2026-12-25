@@ -1,3 +1,4 @@
+import { records, fmtINR, fmtDate } from '../display';
 import { useEffect, useState } from 'react';
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControl, InputLabel,
@@ -32,7 +33,7 @@ export default function Payments() {
   const { show, fail, host } = useSnack();
 
   const loadRestaurants = async () => {
-    const { data } = await api.get('/restaurants/my');
+    const data = records((await api.get('/restaurants/my')).data);
     setRestaurants(data);
     if (data.length > 0 && !selectedId) setSelectedId(data[0]._id);
     setLoading(false);
@@ -43,15 +44,15 @@ export default function Payments() {
     try {
       const { data } = await api.get(`/restaurants/${id}/payout`);
       setPayout(data);
-      setMode(data.payoutMode || 'UPI');
-      setUpiId(data.payoutUpiId || '');
-      setHolder(data.payoutAccountHolder || '');
-      setAccount(data.payoutAccountNumber || '');
-      setIfsc(data.payoutIfsc || '');
-      setBankName(data.payoutBankName || '');
-      setLinkedAccount(data.razorpayLinkedAccountId || '');
+      setMode(data?.payoutMode || 'UPI');
+      setUpiId(data?.payoutUpiId || '');
+      setHolder(data?.payoutAccountHolder || '');
+      setAccount(data?.payoutAccountNumber || '');
+      setIfsc(data?.payoutIfsc || '');
+      setBankName(data?.payoutBankName || '');
+      setLinkedAccount(data?.razorpayLinkedAccountId || '');
       const s = await api.get(`/restaurants/${id}/settlements`);
-      setSettlements(s.data);
+      setSettlements(records(s.data));
     } catch (e: any) {
       fail(e, 'Failed to load payout details');
     }
@@ -122,19 +123,19 @@ export default function Payments() {
         <InputLabel>Restaurant</InputLabel>
         <Select value={selectedId} label="Restaurant" onChange={(e) => setSelectedId(e.target.value)}>
           {restaurants.map((r) => (
-            <MenuItem key={r._id} value={r._id}>{r.name} — {r.payoutEnabled ? 'Payouts on' : 'Payouts off'}</MenuItem>
+            <MenuItem key={r._id} value={r._id}>{r.name || 'Unnamed restaurant'} — {r.payoutEnabled ? 'Payouts on' : 'Payouts off'}</MenuItem>
           ))}
         </Select>
       </FormControl>
 
       {selected && !selected.payoutEnabled && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          <b>{selected.name}</b> cannot receive orders yet — customers see “payouts not configured”. Complete the form below to go live and receive order amounts.
+          <b>{selected.name || 'This restaurant'}</b> cannot receive orders yet — customers see “payouts not configured”. Complete the form below to go live and receive order amounts.
         </Alert>
       )}
       {payout?.payoutEnabled && (
         <Alert severity="success" sx={{ mb: 2 }}>
-          Payouts active — {payout.payoutMode === 'UPI' ? `settling to UPI ${payout.payoutUpiId}` : `settling to ${payout.payoutBankName} ****${(payout.payoutAccountNumber || '').slice(-4)}`}
+          Payouts active — {payout.payoutMode === 'UPI' ? `settling to UPI ${payout.payoutUpiId || '—'}` : `settling to ${payout.payoutBankName || '—'} ****${(payout.payoutAccountNumber || '').slice(-4)}`}
           {payout.settlementMode === 'ROUTE_AUTO' ? ' • Razorpay Route auto-split ON' : ' • Settlement queued (platform settles to the above account)'}
         </Alert>
       )}
@@ -230,14 +231,14 @@ export default function Payments() {
               const settled = status === 'SETTLED';
               return (
                 <TableRow key={o._id}>
-                  <TableCell>{o.orderNumber}</TableCell>
-                  <TableCell>₹{o.totalAmount}</TableCell>
-                  <TableCell>₹{o.restaurantAmount ?? o.totalAmount}</TableCell>
-                  <TableCell>₹{o.platformFee ?? 0}</TableCell>
-                  <TableCell>{new Date(o.createdAt).toLocaleDateString()}</TableCell>
-                  <TableCell><StatusChip status={status} kind={settled ? 'success' : status === 'REVERSED' || status === 'FAILED' ? 'error' : 'warning'} /></TableCell>
+                  <TableCell>{o.orderNumber || '—'}</TableCell>
+                  <TableCell>{fmtINR(o.totalAmount)}</TableCell>
+                  <TableCell>{fmtINR(o.restaurantAmount)}</TableCell>
+                  <TableCell>{fmtINR(o.platformFee)}</TableCell>
+                  <TableCell>{fmtDate(o.createdAt, true)}</TableCell>
+                  <TableCell><StatusChip status={status || 'Unknown'} kind={settled ? 'success' : status === 'REVERSED' || status === 'FAILED' ? 'error' : 'warning'} /></TableCell>
                   <TableCell>
-                    {!settled && status !== 'REVERSED'
+                    {status && !settled && status !== 'REVERSED'
                       ? <Button size="small" variant="outlined" disabled={settlingId === o._id} onClick={() => markSettled(o._id)} sx={{ borderColor: '#218653', color: '#218653' }}>{settlingId === o._id ? '…' : 'Mark settled'}</Button>
                       : <Typography variant="caption" color="text.secondary">{o.transferId || o.settlementRef || ''}</Typography>}
                   </TableCell>

@@ -7,9 +7,9 @@ import { AppText } from '../components/AppText';
 import { AppButton } from '../components/AppButton';
 
 const SLIDES = [
-  { icon: 'store-search', title: 'Discover nearby kitchens', body: 'Browse restaurants, menus and ratings around you.' },
-  { icon: 'cart', title: 'Order in seconds', body: 'Add items, pay securely with UPI, cards or netbanking.' },
-  { icon: 'package-variant-closed', title: 'Pick up, no waiting', body: 'Get notified the moment your food is READY.' },
+  { icon: 'store-search', title: 'Find your next meal', body: 'Explore demo menus and compare dishes by price.' },
+  { icon: 'cart', title: 'Save your favourites', body: 'Tap the heart on a dish or restaurant to find it again.' },
+  { icon: 'package-variant-closed', title: 'Try the cart', body: 'Build a sample meal and see the estimated total. Checkout is currently paused.' },
 ];
 
 export default function Onboarding({ navigation }: any) {

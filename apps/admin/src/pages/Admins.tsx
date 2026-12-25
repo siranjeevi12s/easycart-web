@@ -48,10 +48,10 @@ export default function Admins() {
       {adminsQuery.isLoading ? <LoadingSkeleton /> : adminsQuery.isError ? <ErrorState message="Failed to load admins." onRetry={adminsQuery.refetch} /> : (
         <DataTable
           cols={[
-            { key: 'name', label: 'Name', value: (u: any) => <b>{u.name}</b> },
+            { key: 'name', label: 'Name', value: (u: any) => <b>{u.name || '—'}</b> },
             { key: 'email', label: 'Email', value: (u: any) => u.email },
             { key: 'created', label: 'Created', value: (u: any) => fmtDate(u.createdAt) },
-            { key: 'status', label: 'Status', value: (u: any) => (u.isSuspended ? 'Suspended' : 'Active') },
+            { key: 'status', label: 'Status', value: (u: any) => (u.isSuspended == null ? 'Unknown' : u.isSuspended ? 'Suspended' : 'Active') },
           ]}
           rows={rows}
           total={adminsQuery.total}

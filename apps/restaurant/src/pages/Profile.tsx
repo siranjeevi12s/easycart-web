@@ -1,3 +1,4 @@
+import { records } from '../display';
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, FormControlLabel, Stack, Switch, TextField } from '@mui/material';
 import { api } from '../services/api';
@@ -17,7 +18,7 @@ export default function Profile() {
   const load = async () => {
     try {
       const { data } = await api.get('/restaurants/my');
-      setRestaurants(data);
+      setRestaurants(records(data));
     } catch (e: any) {
       fail(e, 'Failed to load restaurants');
     }
@@ -65,7 +66,7 @@ export default function Profile() {
           <Stack spacing={2}>
             <TextField label="Restaurant Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required fullWidth />
             <TextField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} fullWidth multiline rows={2} />
-            <TextField label="Address (text only, no maps in MVP)" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} fullWidth />
+            <TextField label="Restaurant address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} fullWidth />
             <TextField label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} fullWidth />
             <TextField label="Image URL" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} fullWidth />
             <Button variant="contained" sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 44 }} onClick={create}>Create Profile</Button>
@@ -78,11 +79,11 @@ export default function Profile() {
         {restaurants.map((r) => (
           <Card key={r._id} variant="outlined" sx={{ overflow: 'hidden' }}>
             <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                <Box sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{r.name}</Box>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <StatusChip status={r.approvalStatus || 'pending'} />
-                  <StatusChip status={r.isActive ? 'Active' : 'Deactivated'} kind={r.isActive ? 'success' : 'muted'} />
+              <Stack useFlexGap flexWrap="wrap" direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                <Box sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{r.name || 'Unnamed restaurant'}</Box>
+                <Stack useFlexGap flexWrap="wrap" direction="row" spacing={1} alignItems="center">
+                  <StatusChip status={r.approvalStatus || 'Approval unknown'} />
+                  <StatusChip status={r.isActive == null ? 'Visibility unknown' : r.isActive ? 'Active' : 'Deactivated'} kind={r.isActive ? 'success' : 'muted'} />
                 </Stack>
               </Stack>
               {(r.approvalStatus === 'pending' || r.approvalStatus === 'under_review') && (
@@ -96,10 +97,10 @@ export default function Profile() {
                   {r.approvalNote ? `: ${r.approvalNote}` : ''} — not visible to customers and cannot take orders.
                 </Alert>
               )}
-              <Box color="text.secondary" sx={{ typography: 'body2', wordBreak: 'break-word', mt: 0.5 }}>{r.address} • {r.phone}</Box>
+              <Box color="text.secondary" sx={{ typography: 'body2', wordBreak: 'break-word', mt: 0.5 }}>{[r.address, r.phone].filter(Boolean).join(' • ') || 'Contact details unavailable'}</Box>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0, sm: 2 }} sx={{ mt: 1 }}>
-                <FormControlLabel control={<Switch checked={r.isOpen} onChange={() => toggle(r, 'isOpen')} />} label={r.isOpen ? 'Open' : 'Closed'} />
-                <FormControlLabel control={<Switch checked={r.isActive} onChange={() => toggle(r, 'isActive')} />} label={r.isActive ? 'Visible to Customers' : 'Hidden'} />
+                <FormControlLabel control={<Switch checked={!!r.isOpen} disabled={r.isOpen == null} onChange={() => toggle(r, 'isOpen')} />} label={r.isOpen == null ? 'Hours unavailable' : r.isOpen ? 'Open' : 'Closed'} />
+                <FormControlLabel control={<Switch checked={!!r.isActive} disabled={r.isActive == null} onChange={() => toggle(r, 'isActive')} />} label={r.isActive == null ? 'Visibility unavailable' : r.isActive ? 'Visible to Customers' : 'Hidden'} />
               </Stack>
             </CardContent>
           </Card>

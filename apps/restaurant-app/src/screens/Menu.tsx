@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ErrorBox } from '../components/ErrorBox';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Chip, Dialog, Portal, Switch, useTheme } from 'react-native-paper';
 import { api } from '../services/api';
@@ -27,27 +28,39 @@ export default function Menu() {
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [outletError, setOutletError] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const [pending, setPending] = useState(true);
+  const request = useRef(0);
   const loadRestaurants = useCallback(async () => {
     try {
       const { data } = await api.get('/restaurants/my');
-      setRestaurants(data || []);
-      if (data?.[0] && !selected) setSelected(data[0]._id);
+      if (!Array.isArray(data)) throw new Error();
+      const outlets = data.filter(r => r?._id);
+      setRestaurants(outlets);
+      setOutletError(false);
+      setSelected(prev => outlets.some(r => r._id === prev) ? prev : outlets[0]?._id || '');
     } catch (e: any) {
-      show(e.response?.data?.message || 'Failed to load restaurants');
+      setOutletError(true);
     } finally {
       setLoading(false);
     }
-  }, [selected, show]);
+  }, []);
 
   const loadMenu = useCallback(async () => {
-    if (!selected) return;
+    if (!selected) { setRefreshing(false); return; }
+    const ticket = ++request.current;
+    setPending(true);
+    setDetailError(false);
     try {
       const { data } = await api.get(`/restaurants/${selected}/menu`);
-      setItems(data || []);
+      if (ticket !== request.current) return;
+      if (!Array.isArray(data)) throw new Error();
+      setItems(data.filter(it => it?._id));
     } catch (e: any) {
-      show(e.response?.data?.message || 'Failed to load menu');
+      if (request.current === ticket) setDetailError(true);
     } finally {
-      setRefreshing(false);
+      if (request.current === ticket) { setPending(false); setRefreshing(false); }
     }
   }, [selected, show]);
 
@@ -115,6 +128,7 @@ export default function Menu() {
     ]);
   };
 
+  if (outletError) return <Screen><ErrorBox message="Couldn’t load your restaurants" onRetry={loadRestaurants} /></Screen>;
   if (loading) {
     return (
       <Screen scroll={false} style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -124,13 +138,13 @@ export default function Menu() {
   }
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadMenu(); }} />}>
+    <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { if (selected) { setRefreshing(true); loadMenu(); } else loadRestaurants(); }} />}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <View style={{ flex: 1 }}>
           <AppText variant="title">Menu</AppText>
-          <AppText variant="body" tone="muted">Add • Edit • Disable items.</AppText>
+          <AppText variant="body" tone="muted">Choose an outlet to edit prices and availability.</AppText>
         </View>
-        {!!selected && <AppButton title="+ Add" compact onPress={openAdd} />}
+        {!!selected && <AppButton title="Add dish" compact onPress={openAdd} />}
       </View>
 
       {restaurants.length === 0 ? (
@@ -139,13 +153,15 @@ export default function Menu() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8, flexGrow: 0 }}>
           <View style={{ flexDirection: 'row', gap: 6, paddingRight: 16 }}>
             {restaurants.map((r: any) => (
-              <Chip key={r._id} selected={selected === r._id} onPress={() => setSelected(r._id)} compact>{r.name}</Chip>
+              <Chip key={r._id} selected={selected === r._id} onPress={() => { if (selected !== r._id) { request.current++; setPending(true); setSelected(r._id); } }} compact>{r.name}</Chip>
             ))}
           </View>
         </ScrollView>
       )}
 
-      {items.map((it) => (
+      {!!selected && pending && <ActivityIndicator accessibilityLabel="Loading menu" />}
+      {detailError && <ErrorBox message="Couldn’t load this menu" onRetry={loadMenu} />}
+      {!pending && !detailError && items.map((it) => (
         <AppCard key={it._id} outlined>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {!!it.image && (
@@ -166,7 +182,7 @@ export default function Menu() {
           </View>
         </AppCard>
       ))}
-      {restaurants.length > 0 && items.length === 0 && (
+      {!pending && !detailError && restaurants.length > 0 && items.length === 0 && (
         <EmptyState icon="food-outline" message="No menu items yet" hint="Add your first item to start receiving orders." />
       )}
 
@@ -174,7 +190,7 @@ export default function Menu() {
         <Dialog
           visible={open}
           onDismiss={() => setOpen(false)}
-          style={{ width: '92%', maxWidth: 440, maxHeight: '92%', alignSelf: 'center', borderRadius: 16 }}
+          style={{ backgroundColor: theme.colors.surface, width: '92%', maxWidth: 440, maxHeight: '92%', alignSelf: 'center', borderRadius: 16 }}
         >
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <Dialog.Title>{editing ? 'Edit Item' : 'Add Menu Item'}</Dialog.Title>

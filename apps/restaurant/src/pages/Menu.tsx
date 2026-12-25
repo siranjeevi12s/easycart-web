@@ -1,3 +1,4 @@
+import { records, fmtINR } from '../display';
 import { useEffect, useState, useRef } from 'react';
 import { Box, Button, Card, CardContent, CardMedia, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -23,14 +24,14 @@ export default function Menu() {
   const { show, fail, host } = useSnack();
 
   const loadRestaurants = async () => {
-    const { data } = await api.get('/restaurants/my');
+    const data = records((await api.get('/restaurants/my')).data);
     setRestaurants(data);
     if (data[0]) setSelected(data[0]._id);
   };
   const loadMenu = async () => {
     if (!selected) return;
     const { data } = await api.get(`/restaurants/${selected}/menu`);
-    setItems(data);
+    setItems(records(data));
   };
   useEffect(() => { loadRestaurants(); }, []);
   useEffect(() => { loadMenu(); }, [selected]);
@@ -55,7 +56,7 @@ export default function Menu() {
     try { await api.delete(`/menu/${id}`); loadMenu(); }
     catch (e: any) { fail(e, 'Delete failed'); }
   };
-  const edit = (it: any) => { setForm({ name: it.name, description: it.description, price: it.price, category: it.category, image: it.image, isAvailable: it.isAvailable }); setPreview(it.image || null); setEditing(it._id); setOpen(true); };
+  const edit = (it: any) => { setForm({ name: it.name ?? '', description: it.description ?? '', price: it.price ?? 0, category: it.category ?? '', image: it.image ?? '', isAvailable: it.isAvailable ?? false }); setPreview(it.image || null); setEditing(it._id); setOpen(true); };
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -75,14 +76,14 @@ export default function Menu() {
       <PageHeader
         title="Menu Management"
         sub="Add • Edit • Disable — snapshot pricing protects order history."
-        action={<Button variant="contained" onClick={() => { setForm(EMPTY_FORM); setPreview(null); setEditing(null); setOpen(true); }} sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 40 }}>+ Add Item</Button>}
+        action={<Button disabled={!selected} variant="contained" onClick={() => { setForm(EMPTY_FORM); setPreview(null); setEditing(null); setOpen(true); }} sx={{ bgcolor: brand.primary, '&:hover': { bgcolor: brand.primaryDark }, minHeight: 40 }}>+ Add Item</Button>}
       />
 
       {restaurants.length === 0 ? <EmptyState severity="warning" message="No restaurant profile yet." hint="Create one in Profile." /> :
         <Box sx={{ mb: 2, overflowX: 'auto', pb: 1 }}>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'nowrap', minWidth: 'max-content' }}>
             {restaurants.map((r) => (
-              <Chip key={r._id} label={r.name} onClick={() => setSelected(r._id)} color={selected === r._id ? 'primary' : 'default'} sx={selected === r._id ? { bgcolor: brand.primary, color: '#191919', flexShrink: 0 } : { flexShrink: 0 }} />
+              <Chip key={r._id} label={r.name || 'Unnamed restaurant'} onClick={() => setSelected(r._id)} color={selected === r._id ? 'primary' : 'default'} sx={selected === r._id ? { bgcolor: brand.primary, color: '#191919', flexShrink: 0 } : { flexShrink: 0 }} />
             ))}
           </Stack>
         </Box>
@@ -95,11 +96,11 @@ export default function Menu() {
               {!!it.image && <CardMedia component="img" height="160" image={it.image} alt={it.name} />}
               <CardContent sx={{ flex: 1 }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-                  <Typography fontWeight={700}>{it.name}</Typography>
-                  <StatusChip status={it.isAvailable ? 'Available' : 'Disabled'} kind={it.isAvailable ? 'success' : 'muted'} />
+                  <Typography fontWeight={700}>{it.name || 'Unnamed item'}</Typography>
+                  <StatusChip status={it.isAvailable == null ? 'Unknown' : it.isAvailable ? 'Available' : 'Disabled'} kind={it.isAvailable ? 'success' : 'muted'} />
                 </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ minHeight: 32 }}>{it.description}</Typography>
-                <Typography fontWeight={700} sx={{ mt: 1 }}>₹{it.price} <Chip label={it.category} size="small" sx={{ ml: 1 }} /></Typography>
+                <Typography fontWeight={700} sx={{ mt: 1 }}>{fmtINR(it.price)} <Chip label={it.category || 'Uncategorized'} size="small" sx={{ ml: 1 }} /></Typography>
                 <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
                   <Button size="small" variant="outlined" onClick={() => edit(it)} sx={{ minHeight: 36 }}>Edit</Button>
                   <Button size="small" color="error" onClick={() => del(it._id)} sx={{ minHeight: 36 }}>Delete</Button>

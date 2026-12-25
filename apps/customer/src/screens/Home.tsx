@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { View, FlatList, RefreshControl, ScrollView, LayoutAnimation } from 'react-native';
 import { Badge, Chip as PaperChip, Dialog, Icon, IconButton, Portal, Searchbar, Switch, TextInput as PaperInput, useTheme } from 'react-native-paper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,7 +33,7 @@ const SORT_SHORT: Record<SortKey, string> = {
 
 /** Locality = last comma segment of the free-text address ("MG Road, Pune" → "Pune"). */
 function localityOf(address?: string): string {
-  if (!address) return '';
+  if (!address || typeof address !== 'string') return '';
   const parts = address.split(',').map((s) => s.trim()).filter(Boolean);
   return parts.length ? parts[parts.length - 1] : '';
 }
@@ -58,25 +58,29 @@ export default function Home({ navigation }: any) {
   const [sort, setSort] = useState<SortKey>('recommended');
   const [promoTick, setPromoTick] = useState(0);
 
+  const request = useRef(0);
   const load = async (search = '', open = openOnly, silent = false) => {
+    const id = ++request.current;
     if (!silent) setLoading(true);
     setError(null);
     try {
       const params = `${search ? `?search=${encodeURIComponent(search)}` : ''}${search && open ? '&' : open ? '?' : ''}${open ? 'open=true' : ''}`;
       const { data } = await api.get(`/restaurants${params}`);
-      setRestaurants(Array.isArray(data) ? data : []);
+      if (request.current !== id) return;
+      if (!Array.isArray(data)) throw new Error();
+      setRestaurants(data.filter(r => r?._id && typeof r.name === 'string'));
     } catch (e: any) {
-      const msg = e?.response?.data?.message || e?.message || 'Network Error';
+      if (request.current !== id) return;
+      const msg = 'Couldn’t load restaurants';
       setError(msg);
       // keep previous list on search error, clear only on initial load
       if (!search) setRestaurants([]);
       console.log('[Home] load failed:', msg);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request.current === id) { setLoading(false); setRefreshing(false); }
     }
   };
-  useEffect(() => { load(); }, []);
+
   useEffect(() => {
     getFavRestaurants().then(setFavIds).catch(() => {});
     AsyncStorage.getItem('easycart_recent_search').then((raw) => {
@@ -85,8 +89,8 @@ export default function Home({ navigation }: any) {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => load(q, openOnly), 400);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => load(q, openOnly, true), q ? 350 : 0);
+    return () => { request.current++; clearTimeout(t); };
   }, [q, openOnly]);
 
   const commitSearch = (term: string) => {
@@ -132,12 +136,12 @@ export default function Home({ navigation }: any) {
     const needle = area.trim().toLowerCase();
     let list = restaurants.filter((r) => {
       if (needle && !(r.address || '').toLowerCase().includes(needle)) return false;
-      if (topRated && (r.rating ?? 4.5) < 4.5) return false;
+      if (topRated && (r.rating ?? 0) < 4.5) return false;
       return true;
     });
     switch (sort) {
       case 'rating':
-        list = [...list].sort((a, b) => (b.rating ?? 4.5) - (a.rating ?? 4.5));
+        list = [...list].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
         break;
       case 'name':
         list = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -172,10 +176,10 @@ export default function Home({ navigation }: any) {
     <View style={{ backgroundColor: theme.colors.primary, borderRadius: 18, padding: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ flex: 1 }}>
         <AppText variant="subheading" style={{ color: theme.colors.onPrimary }}>
-          Skip the wait
+          Explore the menus
         </AppText>
         <AppText variant="caption" style={{ color: theme.colors.onPrimary, marginTop: 2 }}>
-          {openCount} kitchen{openCount === 1 ? '' : 's'} open now • order ahead, pick up fresh
+          {openCount} kitchen{openCount === 1 ? '' : 's'} open now • try the demo cart
         </AppText>
       </View>
       <Icon source="food-takeout-box" size={44} color={theme.colors.onPrimary} />
@@ -192,9 +196,9 @@ export default function Home({ navigation }: any) {
   if (loading && !restaurants.length) {
     return (
       <Screen>
-        <AppText variant="title">Discover Restaurants</AppText>
+        <AppText variant="title">Explore restaurants</AppText>
         <AppText variant="body" tone="muted" style={{ marginBottom: 12 }}>
-          Pre-order for quick pickup — no waiting
+          Browse demo menus and save favourites. Checkout is paused.
         </AppText>
         <ListSkeleton rows={4} />
       </Screen>
@@ -203,9 +207,9 @@ export default function Home({ navigation }: any) {
 
   return (
     <Screen>
-      <AppText variant="title">Discover Restaurants</AppText>
+      <AppText variant="title">Explore restaurants</AppText>
       <AppText variant="body" tone="muted" style={{ marginBottom: 12 }}>
-        Pre-order for quick pickup — no waiting
+        Browse demo menus and save favourites. Checkout is paused.
       </AppText>
       {/* Prime slot: carousel stays mounted across searches (keeps scroll
           position, data, impression memory); hidden while filtering so the
@@ -221,7 +225,7 @@ export default function Home({ navigation }: any) {
       {/* Search + all-filters button in one row */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Searchbar
-          placeholder="Search your menu"
+          placeholder="Search restaurants"
           value={q}
           onChangeText={setQ}
           onSubmitEditing={() => commitSearch(q)}
@@ -273,7 +277,7 @@ export default function Home({ navigation }: any) {
       </AppText>
 
       {!!error && (
-        <ErrorBox message={error} detail={`Check server is running at ${BASE_URL.replace(/\/api/, '')}`} onRetry={() => load(q, openOnly)} />
+        <ErrorBox message={error} detail="Check your connection and try again." onRetry={() => load(q, openOnly)} />
       )}
       <FlatList
         data={visible}
@@ -301,14 +305,13 @@ export default function Home({ navigation }: any) {
                   <IconButton
                     icon={favIds.includes(item._id) ? 'heart' : 'heart-outline'}
                     size={18}
-                    iconColor={favIds.includes(item._id) ? theme.colors.error : theme.colors.outline}
+                    iconColor={favIds.includes(item._id) ? theme.colors.error : theme.colors.onSurfaceVariant}
                     onPress={() => toggleFav(item._id, item.name)}
                     style={{ margin: -6 }}
                     accessibilityLabel={favIds.includes(item._id) ? `Unsave ${item.name}` : `Save ${item.name}`}
                   />
                   <AppText variant="captionBold">
-                    <AppText variant="captionBold" tone="star">★ </AppText>
-                    {(item.rating ?? 4.5).toFixed(1)}
+                    {Number(item.rating) > 0 && Number(item.rating) <= 5 ? '★ ' + Number(item.rating).toFixed(1) : 'Not rated'}
                   </AppText>
                 </View>
                 <AppText variant="caption" tone="muted" style={{ marginTop: 2 }} numberOfLines={1}>
